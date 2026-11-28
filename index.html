@@ -39,6 +39,7 @@ h1{font-size:15px;margin:0;font-weight:650;letter-spacing:-.015em}
 .ni.on .cn{background:#8b5cf647;color:#fff}
 .chv{margin-left:auto;display:flex}.chv .ic{transition:transform .15s}.chv.open .ic{transform:rotate(180deg)}
 .sub2{margin:0 0 4px 17px;padding-left:6px;border-left:1px solid var(--ln);display:grid;gap:1px}
+.ed{display:none;padding:3px;border-radius:6px;color:var(--mu)}.ed:hover{background:var(--sf2);color:var(--tx)}.ni:hover .ed{display:inline-flex}
 .sep{border:0;border-top:1px solid var(--ln);margin:8px 4px}
 .mainc{flex:1;min-width:0}
 header{position:sticky;top:0;z-index:5;background:#0b0c14ee;backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px)}
@@ -70,9 +71,10 @@ header{position:sticky;top:0;z-index:5;background:#0b0c14ee;backdrop-filter:blur
 #crumbs button{border:0;background:none;padding:2px 6px;color:var(--mu);border-radius:6px}
 #crumbs button:hover{background:var(--sf2);color:var(--tx)}
 #crumbs button:last-child{color:var(--tx);font-weight:600}
-#grid{padding:10px 20px 28px;display:grid;grid-template-columns:repeat(var(--cols,6),minmax(0,1fr));gap:18px 16px}
+#grid{padding:10px 20px 28px;display:flex;gap:16px;align-items:flex-start}
+.mc{flex:1;min-width:0;display:flex;flex-direction:column;gap:18px}
 .card{cursor:pointer;min-width:0}
-.th{isolation:isolate;position:relative;aspect-ratio:16/9;background:var(--sf);border-radius:12px;overflow:hidden;border:1px solid var(--ln);transition:border-color .15s}
+.th{isolation:isolate;position:relative;aspect-ratio:var(--ar,1.7778);background:var(--sf);border-radius:12px;overflow:hidden;border:1px solid var(--ln);transition:border-color .15s}
 .card:hover .th{border-color:#44476a}
 .th img{width:100%;height:100%;object-fit:cover;display:block}.th img:not([src]){visibility:hidden}
 .th video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;background:#000;pointer-events:none}
@@ -99,10 +101,10 @@ header{position:sticky;top:0;z-index:5;background:#0b0c14ee;backdrop-filter:blur
 .mu{color:var(--mu)}.sub{font-size:11.5px}
 .fold .th{display:grid;place-items:center;color:var(--ac2);background:var(--sf2)}
 .fold .th .ic{width:44px;height:44px;stroke-width:1.2}
-#grid.list{grid-template-columns:1fr;gap:4px}
+#grid.list .mc{gap:4px}
 .list .card{display:grid;grid-template-columns:var(--lw,140px) minmax(0,1fr);gap:14px;align-items:center;padding:6px;border-radius:12px}
-.list .card:hover{background:var(--sf)}.list .body{padding:0}.list .meta{display:block;margin-top:1px}
-.empty{grid-column:1/-1;text-align:center;color:var(--mu);padding:90px 0;display:flex;flex-direction:column;align-items:center}
+.list .card:hover{background:var(--sf)}.list .body{padding:0}.list .th{aspect-ratio:16/9}.list .meta{display:block;margin-top:1px}
+.empty{flex:1;text-align:center;color:var(--mu);padding:90px 0;display:flex;flex-direction:column;align-items:center}
 dialog{background:var(--bg);color:var(--tx);border:1px solid var(--ln);border-radius:16px;padding:0;width:min(1040px,94vw);max-height:92vh}
 dialog::backdrop{background:#000a}
 .dv{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(290px,1fr);max-height:92vh}
@@ -153,6 +155,7 @@ video{width:100%;max-height:70vh;background:#000;border-radius:12px}
 <symbol id="i-cam" viewBox="0 0 24 24"><path d="m16 13 5.2 3.5a.5.5 0 0 0 .8-.4V7.9a.5.5 0 0 0-.8-.4L16 11"/><rect x="2" y="6" width="14" height="12" rx="2"/></symbol>
 <symbol id="i-restore" viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 3-6.7L3 8M3 3v5h5"/></symbol>
 <symbol id="i-hdd" viewBox="0 0 24 24"><path d="M22 12H2M5.45 5.11 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11zM6 16h.01M10 16h.01"/></symbol>
+<symbol id="i-pencil" viewBox="0 0 24 24"><path d="M12 20h9M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/></symbol>
 </defs></svg>
 <div id="app">
 <aside id="side"><div class="brand"><span class="logo"><svg class="ic "><use href="#i-play"/></svg></span><h1>Media Tracker</h1></div><nav id="nav"></nav></aside>
@@ -271,8 +274,8 @@ const makeThumb=file=>new Promise(res=>{
   const fin=r=>{if(done)return;done=true;URL.revokeObjectURL(url);vid.removeAttribute('src');vid.load();res(r)};
   vid.muted=true;vid.preload='metadata';
   vid.onloadedmetadata=()=>{vid.currentTime=isFinite(vid.duration)?Math.min(vid.duration*.1,8):0};
-  vid.onseeked=()=>{try{const w=400,h=Math.round(w*vid.videoHeight/vid.videoWidth)||144,c=document.createElement('canvas');c.width=w;c.height=h;
-    c.getContext('2d').drawImage(vid,0,0,w,h);c.toBlob(b=>fin({dur:vid.duration,blob:b}),'image/webp',.65)}catch{fin(null)}};
+  vid.onseeked=()=>{try{const ar=vid.videoWidth/vid.videoHeight||16/9,w=ar>=1?400:Math.round(400*ar),h=ar>=1?Math.round(400/ar):400,c=document.createElement('canvas');c.width=w;c.height=h;
+    c.getContext('2d').drawImage(vid,0,0,w,h);c.toBlob(b=>fin({dur:vid.duration,blob:b,ar}),'image/webp',.65)}catch{fin(null)}};
   vid.onerror=()=>fin(null);setTimeout(()=>fin(null),20000);vid.src=url;
 });
 const Q=[];let run=0;
@@ -280,6 +283,7 @@ function pump(){while(run<2&&Q.length){const[v,cb]=Q.shift();run++;gen(v).then(c
 async function gen(v){
   try{const r=await makeThumb(await fileOf(v));
     if(r?.dur&&isFinite(r.dur))v.duration=r.dur;
+    if(r?.ar)v.ar=r.ar;
     v.tv=2;if(r?.blob){await put('thumbs',r.blob,v.id);v.thumb=1}else if(v.thumb!==1)v.thumb=-1;
     await put('videos',v);return r?.blob}catch{return null}
 }
@@ -288,8 +292,8 @@ const io=new IntersectionObserver(es=>es.forEach(e=>{const c=e.target;
 }),{rootMargin:'400px'});
 async function showThumb(c){
   const v=V.get(+c.dataset.id),img=c.querySelector('img');if(img.src||!v)return;
-  const set=b=>{if(b&&c.dataset.vis&&!img.src)img.src=URL.createObjectURL(b);{const d=c.querySelector('.dur');if(v.duration){d.hidden=false;d.querySelector('b').textContent=fmt(v.duration)}}};
-  if(v.thumb===1){set(await getK('thumbs',v.id));
+  const set=b=>{if(b&&c.dataset.vis&&!img.src)img.src=URL.createObjectURL(b);{setAr(c,v);const d=c.querySelector('.dur');if(v.duration){d.hidden=false;d.querySelector('b').textContent=fmt(v.duration)}}};
+  if(v.thumb===1){const b=await getK('thumbs',v.id);if(b&&!v.ar){try{const bm=await createImageBitmap(b);v.ar=bm.width/bm.height;bm.close();put('videos',v)}catch{}}set(b);
     if(v.tv!==2&&!v.missing&&perm.get(v.folderId)&&!c.dataset.q){c.dataset.q=1;Q.push([v,b=>{delete c.dataset.q;if(b&&c.dataset.vis){if(img.src)URL.revokeObjectURL(img.src);img.src=URL.createObjectURL(b)}}]);pump()}}
   else if(v.thumb!==-1&&!v.missing&&perm.get(v.folderId)&&!c.dataset.q){c.dataset.q=1;Q.push([v,b=>{delete c.dataset.q;set(b)}]);pump()}
 }
@@ -298,12 +302,12 @@ async function showThumb(c){
 const SORT={name:(a,b)=>a.name.localeCompare(b.name,undefined,{numeric:true}),new:(a,b)=>b.added-a.added,dur:(a,b)=>(b.duration||0)-(a.duration||0),uses:(a,b)=>b.uses.length-a.uses.length};
 function card(v){
   if(v.folder)return fcard(v);
-  const c=document.createElement('article');c.className='card'+(v.used?' used':'')+(v.missing?' miss':'');c.dataset.id=v.id;
+  const c=document.createElement('article');c.className='card'+(v.used?' used':'')+(v.missing?' miss':'');c.dataset.id=v.id;setAr(c,v);
   const t=v.tags.slice(0,3).map(x=>`<i>${esc(x)}</i>`).join('')+(v.tags.length>3?`<i>+${v.tags.length-3}</i>`:'');
   c.innerHTML=`<div class="th"><img alt=""><span class="ph">${v.missing?'No encontrado':''}</span><button class="fav${v.fav?' on':''}" title="Favorito" aria-label="Favorito">${I('heart')}</button><span class="dur"${v.duration?'':' hidden'}>${I('cam')}<b>${fmt(v.duration)}</b></span></div><div class="body"><div class="r1"><span class="nm" title="${esc(v.name)}">${esc(v.name)}</span><button class="ck" title="${v.used?`Usado ${v.uses.length} vez/veces`:'Sin usar'} · clic para cambiar">${I(v.used?'ccheck':'circle')}</button></div><div class="meta">${esc(fname(v))}${v.project?' · '+esc(v.project):''}${v.uses.length?' · '+v.uses.length+' uso(s)':''}</div><div class="r2"><div class="tg">${t}</div><button class="mb" title="Acciones" aria-label="Acciones">${I('more')}</button></div></div>`;
   io.observe(c);return c;
 }
-function refreshCard(v){const o=$('#grid').querySelector(`[data-id="${v.id}"]`);if(o){io.unobserve(o);o.replaceWith(card(v))}}
+function refreshCard(v){const o=$('#grid').querySelector(`[data-id="${v.id}"]`);if(o){io.unobserve(o);const n=card(v);n.dataset.i=o.dataset.i;o.replaceWith(n)}}
 function render(){
   const q=$('#q').value.trim().toLowerCase(),st=$('#fStatus').value,fo=$('#fFolder').value,tg=$('#fTag').value,g=$('#grid'),ex=sec==='explore',tr=sec==='trash';
   const ok=v=>(!q||v.name.toLowerCase().includes(q)||(v.desc||'').toLowerCase().includes(q)||v.tags.some(t=>t.includes(q)))&&(st==='all'||(st==='used')===v.used)&&(!tg||v.tags.includes(tg))&&!!v.trashed===tr&&(sec!=='fav'||v.fav)&&(sec!=='proj'||(v.project||'')===proj);
@@ -331,7 +335,7 @@ function render(){
   }
   const cr=$('#crumbs');cr.hidden=!ex;
   if(ex)cr.innerHTML='<button data-n="0">Inicio</button>'+(nav.fid==null?'':[fn0(nav.fid),...nav.dir].map((s,i)=>`<span>›</span><button data-n="${i+1}">${esc(s)}</button>`).join(''));
-  stopPrev();io.disconnect();g.querySelectorAll('img[src]').forEach(i=>URL.revokeObjectURL(i.src));g.innerHTML='';shown=0;
+  stopPrev();io.disconnect();g.querySelectorAll('img[src]').forEach(i=>URL.revokeObjectURL(i.src));g.innerHTML='';shown=0;mkCols();g.append(...cols);
   if(!list.length)g.innerHTML=`<div class="empty">${I('folder','xl')}${!V.size?'Añade una carpeta para empezar a detectar tus videos.':tr?'La papelera está vacía.':sec==='fav'?'Aún no tienes favoritos. Toca el corazón de un video.':ex?'Esta carpeta no tiene videos ni subcarpetas que coincidan.':'Ningún video coincide con los filtros.'}</div>`;
   more();stats();
 }
@@ -346,7 +350,7 @@ function fcard(d){
 function side(){
   const live=[...V.values()].filter(v=>!v.trashed),st=$('#fStatus').value,P=new Map(),al=sec==='all';
   live.forEach(v=>{const k=v.project||'';P.set(k,(P.get(k)||0)+1)});
-  const it=(k,ic,t,c,on,p)=>`<button class="ni${on?' on':''}" data-k="${k}"${p!=null?` data-p="${esc(p)}"`:''} title="${esc(t)}">${I(ic)}<span class="lbl">${esc(t)}</span><span class="cn">${c}</span></button>`;
+  const it=(k,ic,t,c,on,p)=>`<button class="ni${on?' on':''}" data-k="${k}"${p!=null?` data-p="${esc(p)}"`:''} title="${esc(t)}">${I(ic)}<span class="lbl">${esc(t)}</span>${k==='proj'&&p?`<span class="ed" data-ed="${esc(p)}" title="Renombrar proyecto">${I('pencil')}</span>`:''}<span class="cn">${c}</span></button>`;
   const pr=[...P.keys()].sort((a,b)=>a===''?1:b===''?-1:a.localeCompare(b));
   $('#nav').innerHTML=it('all','home','Biblioteca',live.length,al&&st==='all')
    +it('used','ccheck','Usados',live.filter(v=>v.used).length,al&&st==='used')
@@ -357,7 +361,12 @@ function side(){
    +it('explore','hdd','Explorador',folders.length,sec==='explore')+'<hr class="sep">'
    +it('trash','trash','Papelera',V.size-live.length,sec==='trash');
 }
-function more(){if(shown>=list.length)return;const fr=document.createDocumentFragment();list.slice(shown,shown+100).forEach(v=>fr.append(card(v)));shown+=100;$('#grid').append(fr)}
+let cols=[],colH=[],ncols=6;
+const setAr=(c,v)=>{const a=Math.min(2.4,Math.max(.5,v.ar||16/9));c.style.setProperty('--ar',a);c._r=1/a};
+function mkCols(){const n=mode==='list'?1:ncols;cols=Array.from({length:n},()=>{const d=document.createElement('div');d.className='mc';return d});colH=Array(n).fill(0)}
+function place(c){let i=0;for(let k=1;k<colH.length;k++)if(colH[k]<colH[i]-1e-6)i=k;cols[i].append(c);colH[i]+=(mode==='list'?1:(c._r||.5625))+.25}
+function relayout(){const g=$('#grid'),cs=[...g.querySelectorAll('.card')].sort((a,b)=>a.dataset.i-b.dataset.i);if(!cs.length)return;mkCols();cs.forEach(place);g.replaceChildren(...cols)}
+function more(){if(shown>=list.length)return;list.slice(shown,shown+100).forEach((v,k)=>{const c=card(v);c.dataset.i=shown+k;place(c)});shown+=100}
 new IntersectionObserver(e=>{if(e[0].isIntersecting)more()},{rootMargin:'600px'}).observe($('#sent'));
 function stats(){const n=list.filter(x=>!x.folder).length;
   $('#cnt').textContent=sec==='explore'&&nav.fid==null?`${list.length} carpeta(s)`:`${n} video${n===1?'':'s'}`;side()}
@@ -395,10 +404,11 @@ addEventListener('scroll',stopPrev,{passive:true});
 /* ---------- Tamaño de la cuadrícula: 4 (grande) a 8 (pequeña) columnas ---------- */
 const zoom=$('#zoom');
 try{zoom.value=localStorage.getItem('mt-zoom')||6}catch{}
-const setZoom=()=>{const s=+zoom.value,w=$('#grid').clientWidth||innerWidth,d=document.documentElement.style;
-  d.setProperty('--cols',Math.max(2,Math.min(12-s,Math.floor(w/150))));d.setProperty('--lw',(80+s*20)+'px');
-  try{localStorage.setItem('mt-zoom',zoom.value)}catch{}};
-zoom.addEventListener('input',setZoom);addEventListener('resize',setZoom);
+const setZoom=force=>{const s=+zoom.value,w=$('#grid').clientWidth||innerWidth,n=Math.max(2,Math.min(12-s,Math.floor(w/150))),ch=n!==ncols;
+  ncols=n;document.documentElement.style.setProperty('--lw',(80+s*20)+'px');
+  try{localStorage.setItem('mt-zoom',zoom.value)}catch{}
+  if(force===true||ch)relayout()};
+let rz;zoom.addEventListener('input',setZoom);addEventListener('resize',()=>{cancelAnimationFrame(rz);rz=requestAnimationFrame(setZoom)});
 
 /* ---------- Detalle ---------- */
 function openVideo(v){
@@ -443,13 +453,14 @@ $('#dlg').addEventListener('keydown',async e=>{
 /* ---------- Carpetas ---------- */
 function foldersDlg(){
   const d=$('#fdlg');
-  d.innerHTML=`<div class="fd"><button class="ibtn x" data-a="close" title="Cerrar" aria-label="Cerrar"><svg class="ic "><use href="#i-x"/></svg></button><h2>Carpetas</h2>${folders.map(f=>`<div class="fr"><span>${esc(f.name)}</span><span class="mu">${[...V.values()].filter(v=>v.folderId===f.id).length} videos</span>${perm.get(f.id)?'<span class="mu">Con permiso</span><button data-up="${f.id}">Actualizar</button>':`<button class="pri" data-rn="${f.id}">Renovar permiso</button>`}<button data-rm="${f.id}">Quitar</button></div>`).join('')||'<p class="mu">Aún no hay carpetas.</p>'}<p class="mu">Quitar una carpeta conserva el historial de los videos con registros; los demás se descartan.</p></div>`;
+  d.innerHTML=`<div class="fd"><button class="ibtn x" data-a="close" title="Cerrar" aria-label="Cerrar"><svg class="ic "><use href="#i-x"/></svg></button><h2>Carpetas</h2>${folders.map(f=>`<div class="fr"><span>${esc(f.name)}</span><span class="mu">${[...V.values()].filter(v=>v.folderId===f.id).length} videos</span>${perm.get(f.id)?'<span class="mu">Con permiso</span><button data-up="${f.id}">Actualizar</button>':`<button class="pri" data-rn="${f.id}">Renovar permiso</button>`}<button class="ibtn" data-rnm="${f.id}" title="Renombrar (solo dentro de Media Tracker)" aria-label="Renombrar">${I('pencil')}</button><button data-rm="${f.id}">Quitar</button></div>`).join('')||'<p class="mu">Aún no hay carpetas.</p>'}<p class="mu">Quitar una carpeta conserva el historial de los videos con registros; los demás se descartan.</p></div>`;
   if(!d.open)d.showModal();
 }
 $('#fdlg').addEventListener('click',async e=>{
   const t=e.target,d=$('#fdlg');if(t===d||t.dataset.a==='close')return d.close();
-  const fid=+(t.dataset.up||t.dataset.rn||t.dataset.rm),f=folders.find(x=>x.id===fid);if(!f)return;
-  if(t.dataset.rn){await ensure(f,true);banner();render();foldersDlg()}
+  const fid=+(t.dataset.up||t.dataset.rn||t.dataset.rm||t.dataset.rnm),f=folders.find(x=>x.id===fid);if(!f)return;
+  if(t.dataset.rnm){const n=(prompt('Nombre de la carpeta en Media Tracker (no cambia el nombre en tu disco):',f.name)||'').trim();if(n){f.name=n;await put('folders',f);fill();render();foldersDlg()}}
+  else if(t.dataset.rn){await ensure(f,true);banner();render();foldersDlg()}
   else if(t.dataset.up){await updateAll([f]);foldersDlg()}
   else if(t.dataset.rm){
     if(!confirm(`¿Quitar "${f.name}"? No se borra nada de tu disco.`))return;
@@ -528,9 +539,16 @@ addEventListener('keydown',e=>{
   if(e.key==='Escape')cm.hidden=true;
   if((e.metaKey||e.ctrlKey)&&e.key.toLowerCase()==='k'){e.preventDefault();$('#q').focus();$('#q').select()}
 });
-const applyMode=()=>{$('#grid').classList.toggle('list',mode==='list');document.querySelectorAll('.seg button').forEach(b=>b.classList.toggle('on',b.dataset.m===mode));setZoom()};
+const applyMode=()=>{$('#grid').classList.toggle('list',mode==='list');document.querySelectorAll('.seg button').forEach(b=>b.classList.toggle('on',b.dataset.m===mode));setZoom(true)};
 $('.seg').addEventListener('click',e=>{const m=e.target.dataset.m;if(!m)return;mode=m;try{localStorage.setItem('mt-mode',m)}catch{}applyMode()});
+async function renameProj(old){
+  const n=(prompt('Nuevo nombre del proyecto:',old)||'').trim();if(!n||n===old)return;
+  if(allProjects().includes(n)&&!confirm(`Ya existe "${n}". ¿Fusionar los videos de ambos proyectos?`))return;
+  const ch=[...V.values()].filter(v=>v.project===old);ch.forEach(v=>v.project=n);await saveMany(ch);
+  if(sec==='proj'&&proj===old)proj=n;fill();render();toast(`Proyecto renombrado a "${n}".`);
+}
 $('#side').addEventListener('click',e=>{
+  const ed=e.target.closest('[data-ed]');if(ed){renameProj(ed.dataset.ed);return}
   const b=e.target.closest('[data-k]');if(!b)return;const k=b.dataset.k;
   if(k==='pt'){pOpen=!pOpen;try{localStorage.setItem('mt-po',pOpen?1:0)}catch{}return side()}
   $('#fStatus').value=k==='used'||k==='unused'?k:'all';

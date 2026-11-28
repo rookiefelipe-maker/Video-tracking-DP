@@ -1,0 +1,311 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#14161a">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/png" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<title>Media Tracker</title>
+<style>
+:root{--bg:#14161a;--sf:#1d2026;--ln:#2d313a;--tx:#e6e8ec;--mu:#8b919c;--ac:#8fa3ff;--ac2:#1a2140;color-scheme:dark}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--tx);font:13px/1.4 -apple-system,BlinkMacSystemFont,"Helvetica Neue",sans-serif}
+button,input,select,textarea{font:inherit;color:inherit;background:var(--sf);border:1px solid var(--ln);border-radius:6px;padding:5px 9px}
+button{cursor:pointer}button:hover{border-color:var(--mu)}
+button.pri{background:var(--ac);color:#10131f;border-color:var(--ac);font-weight:600}
+:focus-visible{outline:2px solid var(--ac);outline-offset:1px}
+header{position:sticky;top:0;z-index:5;background:var(--bg);border-bottom:1px solid var(--ln);padding:10px 14px;display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+h1{font-size:15px;margin:0 8px 0 0;font-weight:650;letter-spacing:-.01em}
+#q{flex:1;min-width:160px;max-width:320px}
+.sp{flex:1}
+#info{padding:8px 14px 0;color:var(--mu);display:flex;gap:12px;align-items:center;flex-wrap:wrap}
+#banner{background:var(--ac2);border:1px solid #33407a;border-radius:6px;padding:4px 6px 4px 10px;color:var(--tx);display:none;align-items:center;gap:10px}
+#grid{padding:12px 14px;display:grid;grid-template-columns:repeat(auto-fill,minmax(172px,1fr));gap:12px}
+.card{cursor:pointer;min-width:0}
+.th{position:relative;aspect-ratio:16/9;background:#0d0e11;border-radius:7px;overflow:hidden;border:1px solid var(--ln)}
+.card:hover .th{border-color:var(--ac)}
+.th img{width:100%;height:100%;object-fit:cover;display:block}.th img:not([src]){visibility:hidden}
+.used .th img{opacity:.5}
+.ph{position:absolute;inset:0;display:grid;place-items:center;color:var(--mu);font-size:11px;z-index:-1}
+.dur,.cnt{position:absolute;bottom:4px;font-size:11px;background:#000b;padding:0 5px;border-radius:4px}
+.dur{right:4px}.cnt{left:4px}.dur:empty{display:none}
+.ck{position:absolute;top:4px;left:4px;width:22px;height:22px;padding:0;border-radius:50%;background:#000a;font-size:12px;line-height:1}
+.used .ck{background:var(--ac);color:#10131f;border-color:var(--ac)}
+.nm{margin-top:5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.miss .nm{color:var(--mu);text-decoration:line-through}
+.tg{display:flex;flex-wrap:wrap;gap:4px;margin-top:3px}
+.tg i{font-style:normal;font-size:11px;background:var(--sf);border:1px solid var(--ln);border-radius:10px;padding:0 7px;color:var(--mu)}
+.tg.big i{font-size:12px;padding:1px 8px;color:var(--tx)}.tg b{cursor:pointer;margin-left:5px;color:var(--mu)}
+.tg input{padding:1px 8px;border-radius:10px;font-size:12px;width:140px}
+.mu{color:var(--mu)}
+.empty{grid-column:1/-1;text-align:center;color:var(--mu);padding:60px 0}
+dialog{background:var(--bg);color:var(--tx);border:1px solid var(--ln);border-radius:10px;padding:0;width:min(1040px,94vw);max-height:92vh}
+dialog::backdrop{background:#000a}
+.dv{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(280px,1fr);max-height:92vh}
+.dv>div{padding:14px;overflow:auto;max-height:92vh}
+video{width:100%;max-height:70vh;background:#000;border-radius:7px}
+#panel h2{font-size:14px;margin:0 0 2px;word-break:break-all}
+#panel h3{font-size:12px;color:var(--mu);margin:16px 0 6px;font-weight:600}
+#panel p{margin:2px 0}
+.row{display:flex;gap:10px;align-items:center;margin-top:10px}
+.form{display:grid;gap:6px}.form textarea{min-height:48px;resize:vertical}
+.hist{list-style:none;padding:0;margin:0;display:grid;gap:6px}
+.hist li{display:flex;justify-content:space-between;gap:8px;border:1px solid var(--ln);border-radius:6px;padding:6px 8px}
+.hist button{border:0;background:none;color:var(--mu);padding:0 4px}
+.fd{padding:14px;min-width:min(560px,90vw)}.fd h2{margin:0 0 10px;font-size:14px}
+.fr{display:flex;gap:8px;align-items:center;padding:7px 0;border-top:1px solid var(--ln)}.fr span:first-child{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis}
+#toast{position:fixed;bottom:16px;left:50%;transform:translateX(-50%);background:var(--sf);border:1px solid var(--ln);padding:8px 14px;border-radius:8px;display:none;z-index:20}
+@media(max-width:720px){.dv{grid-template-columns:1fr}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<header>
+  <h1>Media Tracker</h1>
+  <input id="q" type="search" placeholder="Buscar por nombre o etiqueta…">
+  <select id="fStatus"><option value="all">Todos</option><option value="unused">Sin usar</option><option value="used">Usados</option></select>
+  <select id="fFolder"></select>
+  <select id="fTag"></select>
+  <select id="sort"><option value="name">Nombre</option><option value="new">Más recientes</option><option value="dur">Duración</option><option value="uses">Más usados</option></select>
+  <span class="sp"></span>
+  <button class="pri" id="bAdd">Añadir carpeta</button>
+  <button id="bFolders">Carpetas</button>
+  <button id="bUpd">Actualizar</button>
+  <button id="bExp">Exportar</button>
+  <button id="bImp">Importar</button>
+  <input id="file" type="file" accept="application/json,.json" hidden>
+</header>
+<div id="info"><span id="stats"></span><div id="banner"><span id="bt"></span><button class="pri" id="bPerm">Renovar permisos</button></div></div>
+<main id="grid"></main><div id="sent" style="height:1px"></div>
+<dialog id="dlg"></dialog><dialog id="fdlg"></dialog>
+<div id="toast" role="status"></div>
+<script>
+'use strict';
+const $=s=>document.querySelector(s);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const fmt=d=>{if(!d||!isFinite(d))return'';d=Math.round(d);const h=d/3600|0,m=(d%3600)/60|0,s=String(d%60).padStart(2,'0');return h?`${h}:${String(m).padStart(2,'0')}:${s}`:`${m}:${s}`};
+const uid=()=>crypto.randomUUID?crypto.randomUUID():Date.now().toString(36)+Math.random().toString(36).slice(2);
+const EXT=/\.(mp4|m4v|mov|webm|mkv|avi|mts|m2ts|mpg|mpeg|ogv)$/i;
+const NETS=['TikTok','Instagram','YouTube','Facebook','X','LinkedIn','Threads'];
+let tT;const toast=m=>{const t=$('#toast');t.textContent=m;t.style.display='block';clearTimeout(tT);tT=setTimeout(()=>t.style.display='none',3800)};
+
+/* ---------- IndexedDB ---------- */
+let db;
+const openDB=()=>new Promise((res,rej)=>{const r=indexedDB.open('media-tracker',1);
+  r.onupgradeneeded=()=>{const d=r.result;d.createObjectStore('folders',{keyPath:'id',autoIncrement:true});d.createObjectStore('videos',{keyPath:'id',autoIncrement:true});d.createObjectStore('thumbs')};
+  r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error)});
+const tx=(s,m='readonly')=>db.transaction(s,m).objectStore(s);
+const rq=r=>new Promise((res,rej)=>{r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error)});
+const getAll=s=>rq(tx(s).getAll()),getK=(s,k)=>rq(tx(s).get(k));
+const put=(s,v,k)=>rq(tx(s,'readwrite').put(v,k)),del=(s,k)=>rq(tx(s,'readwrite').delete(k));
+const saveMany=a=>new Promise((res,rej)=>{const t=db.transaction('videos','readwrite'),s=t.objectStore('videos');
+  a.forEach(v=>{const r=s.put(v);r.onsuccess=()=>{v.id=r.result;V.set(v.id,v)}});t.oncomplete=res;t.onerror=()=>rej(t.error)});
+
+/* ---------- Estado ---------- */
+let folders=[],V=new Map(),perm=new Map(),list=[],shown=0,cur=null,vurl=null;
+const fname=v=>folders.find(f=>f.id===v.folderId)?.name||'Sin carpeta';
+const allTags=()=>[...new Set([...V.values()].flatMap(v=>v.tags))].sort();
+const save=async v=>{await put('videos',v);refreshCard(v);stats()};
+
+async function ensure(f,ask){try{let p=await f.handle.queryPermission({mode:'read'});
+  if(p!=='granted'&&ask)p=await f.handle.requestPermission({mode:'read'});
+  perm.set(f.id,p==='granted');}catch{perm.set(f.id,false)}return perm.get(f.id)}
+
+async function load(){
+  db=await openDB();folders=await getAll('folders');
+  (await getAll('videos')).forEach(v=>V.set(v.id,v));
+  for(const f of folders)await ensure(f,false);
+  fill();render();banner();
+  if(!window.showDirectoryPicker)toast('Este navegador no expone File System Access API. En Brave activa brave://flags/#file-system-access-api y reinicia.');
+}
+
+/* ---------- Escaneo ---------- */
+async function* walk(dir,path=[]){
+  for await(const [n,h] of dir.entries()){
+    if(n.startsWith('.'))continue;
+    if(h.kind==='directory')yield*walk(h,[...path,n]);
+    else if(EXT.test(n))yield{h,path:[...path,n]};
+  }}
+async function scan(f){
+  const idx=new Map(),orph=new Map(),seen=new Set(),out=[];let added=0,gone=0;
+  for(const v of V.values()){if(v.folderId===f.id)idx.set(v.path,v);else if(v.folderId==null)orph.set(v.name+'|'+v.size,v)}
+  for await(const{h,path}of walk(f.handle)){
+    const p=path.join('/');seen.add(p);const file=await h.getFile();let v=idx.get(p);
+    if(v){if(v.missing||v.size!==file.size){if(v.size!==file.size)v.thumb=0;v.missing=false;v.size=file.size;out.push(v)}}
+    else{const k=file.name+'|'+file.size,o=orph.get(k);
+      if(o){orph.delete(k);Object.assign(o,{folderId:f.id,path:p,missing:false});out.push(o)}
+      else{out.push({folderId:f.id,path:p,name:file.name,size:file.size,added:Date.now(),duration:null,thumb:0,used:false,tags:[],uses:[],missing:false});added++}}
+  }
+  for(const v of idx.values())if(!seen.has(v.path)&&!v.missing){v.missing=true;out.push(v);gone++}
+  await saveMany(out);return{added,gone};
+}
+async function fileOf(v){
+  const f=folders.find(f=>f.id===v.folderId);if(!f||!perm.get(f.id))throw Error('Sin permiso o carpeta no disponible');
+  let d=f.handle;const p=v.path.split('/');
+  for(const n of p.slice(0,-1))d=await d.getDirectoryHandle(n);
+  return (await d.getFileHandle(p.at(-1))).getFile();
+}
+async function addFolder(){
+  if(!window.showDirectoryPicker)return toast('Activa brave://flags/#file-system-access-api y reinicia Brave.');
+  let h;try{h=await showDirectoryPicker({mode:'read'})}catch{return}
+  for(const f of folders)if(await f.handle.isSameEntry(h))return toast('Esa carpeta ya está añadida.');
+  const f={name:h.name,handle:h};f.id=await put('folders',f);folders.push(f);perm.set(f.id,true);
+  toast('Buscando videos…');const r=await scan(f);fill();render();banner();toast(`${r.added} videos nuevos en "${f.name}".`);
+}
+async function updateAll(fs=folders){
+  let a=0,g=0,skip=0;toast('Actualizando…');
+  for(const f of fs){if(!await ensure(f,true)){skip++;continue}const r=await scan(f);a+=r.added;g+=r.gone}
+  fill();render();banner();toast(`${a} nuevos, ${g} no encontrados${skip?`, ${skip} carpeta(s) sin permiso`:''}.`);
+}
+
+/* ---------- Miniaturas (cola, 2 en paralelo) ---------- */
+const makeThumb=file=>new Promise(res=>{
+  const vid=document.createElement('video'),url=URL.createObjectURL(file);let done=false;
+  const fin=r=>{if(done)return;done=true;URL.revokeObjectURL(url);vid.removeAttribute('src');vid.load();res(r)};
+  vid.muted=true;vid.preload='metadata';
+  vid.onloadedmetadata=()=>{vid.currentTime=isFinite(vid.duration)?Math.min(vid.duration*.1,8):0};
+  vid.onseeked=()=>{try{const w=256,h=Math.round(w*vid.videoHeight/vid.videoWidth)||144,c=document.createElement('canvas');c.width=w;c.height=h;
+    c.getContext('2d').drawImage(vid,0,0,w,h);c.toBlob(b=>fin({dur:vid.duration,blob:b}),'image/webp',.65)}catch{fin(null)}};
+  vid.onerror=()=>fin(null);setTimeout(()=>fin(null),20000);vid.src=url;
+});
+const Q=[];let run=0;
+function pump(){while(run<2&&Q.length){const[v,cb]=Q.shift();run++;gen(v).then(cb).finally(()=>{run--;pump()})}}
+async function gen(v){
+  try{const r=await makeThumb(await fileOf(v));
+    if(r?.dur&&isFinite(r.dur))v.duration=r.dur;
+    if(r?.blob){await put('thumbs',r.blob,v.id);v.thumb=1}else v.thumb=-1;
+    await put('videos',v);return r?.blob}catch{return null}
+}
+const io=new IntersectionObserver(es=>es.forEach(e=>{const c=e.target;
+  if(e.isIntersecting){c.dataset.vis=1;showThumb(c)}else{delete c.dataset.vis;const i=c.querySelector('img');if(i.src){URL.revokeObjectURL(i.src);i.removeAttribute('src')}}
+}),{rootMargin:'400px'});
+async function showThumb(c){
+  const v=V.get(+c.dataset.id),img=c.querySelector('img');if(img.src||!v)return;
+  const set=b=>{if(b&&c.dataset.vis&&!img.src)img.src=URL.createObjectURL(b);c.querySelector('.dur').textContent=fmt(v.duration)};
+  if(v.thumb===1)set(await getK('thumbs',v.id));
+  else if(v.thumb!==-1&&!v.missing&&perm.get(v.folderId)&&!c.dataset.q){c.dataset.q=1;Q.push([v,b=>{delete c.dataset.q;set(b)}]);pump()}
+}
+
+/* ---------- Galería ---------- */
+const SORT={name:(a,b)=>a.name.localeCompare(b.name,undefined,{numeric:true}),new:(a,b)=>b.added-a.added,dur:(a,b)=>(b.duration||0)-(a.duration||0),uses:(a,b)=>b.uses.length-a.uses.length};
+function card(v){
+  const c=document.createElement('article');c.className='card'+(v.used?' used':'')+(v.missing?' miss':'');c.dataset.id=v.id;
+  c.innerHTML=`<div class="th"><img alt=""><span class="ph">${v.missing?'No encontrado':''}</span><span class="dur">${fmt(v.duration)}</span><button class="ck" title="Marcar como usado / sin usar">${v.used?'✓':''}</button>${v.uses.length?`<span class="cnt">×${v.uses.length}</span>`:''}</div><div class="nm" title="${esc(v.name)}">${esc(v.name)}</div>${v.tags.length?`<div class="tg">${v.tags.map(t=>`<i>${esc(t)}</i>`).join('')}</div>`:''}`;
+  io.observe(c);return c;
+}
+function refreshCard(v){const o=$('#grid').querySelector(`[data-id="${v.id}"]`);if(o){io.unobserve(o);o.replaceWith(card(v))}}
+function render(){
+  const q=$('#q').value.trim().toLowerCase(),st=$('#fStatus').value,fo=$('#fFolder').value,tg=$('#fTag').value,g=$('#grid');
+  list=[...V.values()].filter(v=>(!q||v.name.toLowerCase().includes(q)||v.tags.some(t=>t.includes(q)))&&(st==='all'||(st==='used')===v.used)&&(fo==='all'||String(v.folderId)===fo)&&(!tg||v.tags.includes(tg))).sort(SORT[$('#sort').value]);
+  io.disconnect();g.querySelectorAll('img[src]').forEach(i=>URL.revokeObjectURL(i.src));g.innerHTML='';shown=0;
+  if(!list.length)g.innerHTML=`<div class="empty">${V.size?'Ningún video coincide con los filtros.':'Añade una carpeta para empezar a detectar tus videos.'}</div>`;
+  more();stats();
+}
+function more(){if(shown>=list.length)return;const fr=document.createDocumentFragment();list.slice(shown,shown+100).forEach(v=>fr.append(card(v)));shown+=100;$('#grid').append(fr)}
+new IntersectionObserver(e=>{if(e[0].isIntersecting)more()},{rootMargin:'600px'}).observe($('#sent'));
+function stats(){const a=[...V.values()];$('#stats').textContent=`${list.length} de ${a.length} videos · ${a.filter(v=>!v.used&&!v.missing).length} sin usar`}
+function fill(){
+  const keep=[$('#fFolder').value,$('#fTag').value];
+  $('#fFolder').innerHTML='<option value="all">Todas las carpetas</option>'+folders.map(f=>`<option value="${f.id}">${esc(f.name)}</option>`).join('')+([...V.values()].some(v=>v.folderId==null)?'<option value="null">Sin carpeta</option>':'');
+  $('#fTag').innerHTML='<option value="">Todas las etiquetas</option>'+allTags().map(t=>`<option>${esc(t)}</option>`).join('');
+  if([...$('#fFolder').options].some(o=>o.value===keep[0]))$('#fFolder').value=keep[0];
+  if([...$('#fTag').options].some(o=>o.value===keep[1]))$('#fTag').value=keep[1];
+}
+function banner(){const n=folders.filter(f=>!perm.get(f.id)).length;$('#banner').style.display=n?'flex':'none';$('#bt').textContent=`${n} carpeta(s) necesitan permiso para reproducir y generar miniaturas.`}
+
+/* ---------- Detalle ---------- */
+function openVideo(v){
+  cur=v;const d=$('#dlg');
+  d.innerHTML=`<div class="dv"><div><video id="vp" controls preload="metadata"></video><p id="vm" class="mu"></p></div><div id="panel"></div></div>`;
+  d.showModal();panel();
+  fileOf(v).then(f=>{vurl=URL.createObjectURL(f);$('#vp').src=vurl;$('#vp').onerror=()=>$('#vm').textContent='Este formato no se puede reproducir en el navegador.'})
+    .catch(()=>$('#vm').textContent='No se puede abrir el archivo. Renueva el permiso de la carpeta o actualiza la carpeta.');
+}
+function panel(){
+  const v=cur,today=new Date().toLocaleDateString('sv');
+  $('#panel').innerHTML=`<button data-a="close" style="float:right">Cerrar</button><h2>${esc(v.name)}</h2><p class="mu">${esc(fname(v))} / ${esc(v.path)}${v.missing?' · no encontrado':''}</p>
+<div class="row"><button data-a="used" class="${v.used?'pri':''}">${v.used?'✓ Usado':'Sin usar'}</button><span class="mu">${v.uses.length} uso(s) registrado(s)</span></div>
+<h3>Etiquetas</h3><div class="tg big">${v.tags.map(t=>`<i>${esc(t)}<b data-t="${esc(t)}">×</b></i>`).join('')}<input id="tagIn" list="tagl" placeholder="Añadir etiqueta…"></div><datalist id="tagl">${allTags().map(t=>`<option value="${esc(t)}">`).join('')}</datalist>
+<h3>Registrar uso</h3><div class="form"><input type="date" id="uD" value="${today}"><input id="uT" placeholder="Nombre de la publicación"><input id="uN" list="netl" placeholder="Red social"><datalist id="netl">${NETS.map(n=>`<option>${n}</option>`).join('')}</datalist><textarea id="uO" placeholder="Notas (opcional)"></textarea><button class="pri" data-a="use">Registrar uso</button></div>
+<h3>Historial</h3><ul class="hist">${[...v.uses].sort((a,b)=>b.date.localeCompare(a.date)).map(u=>`<li><div><b>${esc(u.date)}</b> ${esc(u.title)} <span class="mu">${esc(u.net)}</span>${u.notes?`<p class="mu">${esc(u.notes)}</p>`:''}</div><button data-u="${u.id}" title="Eliminar uso">✕</button></li>`).join('')||'<li class="mu">Sin usos registrados</li>'}</ul>`;
+}
+$('#dlg').addEventListener('close',()=>{const p=$('#vp');if(p){p.pause();p.removeAttribute('src');p.load()}if(vurl)URL.revokeObjectURL(vurl);vurl=null;fill()});
+$('#dlg').addEventListener('click',async e=>{
+  const t=e.target,v=cur;if(!v)return;
+  if(t===$('#dlg'))return $('#dlg').close();
+  const a=t.dataset.a;
+  if(a==='close')$('#dlg').close();
+  else if(a==='used'){v.used=!v.used;await save(v);panel()}
+  else if(a==='use'){
+    const title=$('#uT').value.trim(),date=$('#uD').value;
+    if(!title||!date)return toast('Indica la fecha y el nombre de la publicación.');
+    v.uses.push({id:uid(),date,title,net:$('#uN').value.trim(),notes:$('#uO').value.trim()});v.used=true;await save(v);panel();
+  }
+  else if(t.dataset.u){v.uses=v.uses.filter(u=>u.id!==t.dataset.u);await save(v);panel()}
+  else if(t.dataset.t){v.tags=v.tags.filter(x=>x!==t.dataset.t);await save(v);panel()}
+});
+$('#dlg').addEventListener('keydown',async e=>{
+  if(e.target.id==='tagIn'&&(e.key==='Enter'||e.key===',')){e.preventDefault();
+    const t=e.target.value.trim().toLowerCase().replace(/,/g,'');if(!t)return;
+    if(!cur.tags.includes(t)){cur.tags.push(t);await save(cur)}panel();$('#tagIn').focus();}
+});
+
+/* ---------- Carpetas ---------- */
+function foldersDlg(){
+  const d=$('#fdlg');
+  d.innerHTML=`<div class="fd"><button data-a="close" style="float:right">Cerrar</button><h2>Carpetas</h2>${folders.map(f=>`<div class="fr"><span>${esc(f.name)}</span><span class="mu">${[...V.values()].filter(v=>v.folderId===f.id).length} videos</span>${perm.get(f.id)?'<span class="mu">Con permiso</span><button data-up="${f.id}">Actualizar</button>':`<button class="pri" data-rn="${f.id}">Renovar permiso</button>`}<button data-rm="${f.id}">Quitar</button></div>`).join('')||'<p class="mu">Aún no hay carpetas.</p>'}<p class="mu">Quitar una carpeta conserva el historial de los videos con registros; los demás se descartan.</p></div>`;
+  if(!d.open)d.showModal();
+}
+$('#fdlg').addEventListener('click',async e=>{
+  const t=e.target,d=$('#fdlg');if(t===d||t.dataset.a==='close')return d.close();
+  const fid=+(t.dataset.up||t.dataset.rn||t.dataset.rm),f=folders.find(x=>x.id===fid);if(!f)return;
+  if(t.dataset.rn){await ensure(f,true);banner();render();foldersDlg()}
+  else if(t.dataset.up){await updateAll([f]);foldersDlg()}
+  else if(t.dataset.rm){
+    if(!confirm(`¿Quitar "${f.name}"? No se borra nada de tu disco.`))return;
+    for(const v of [...V.values()].filter(v=>v.folderId===f.id)){
+      if(v.used||v.tags.length||v.uses.length){Object.assign(v,{folderId:null,missing:true});await put('videos',v)}
+      else{V.delete(v.id);await del('videos',v.id);await del('thumbs',v.id)}}
+    await del('folders',f.id);folders=folders.filter(x=>x.id!==f.id);fill();render();banner();foldersDlg();
+  }
+});
+
+/* ---------- Copia de seguridad ---------- */
+function exportJSON(){
+  const vids=[...V.values()].filter(v=>v.used||v.tags.length||v.uses.length).map(v=>({folder:v.folderId==null?null:fname(v),path:v.path,name:v.name,size:v.size,duration:v.duration,used:v.used,tags:v.tags,uses:v.uses}));
+  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify({app:'media-tracker',version:1,exported:new Date().toISOString(),videos:vids},null,1)],{type:'application/json'}));
+  a.download=`media-tracker-${new Date().toLocaleDateString('sv')}.json`;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),2000);
+  toast(`${vids.length} registros exportados.`);
+}
+async function importJSON(file){
+  let data;try{data=JSON.parse(await file.text());if(data.app!=='media-tracker'||!Array.isArray(data.videos))throw 0}catch{return toast('El archivo no es una copia válida de Media Tracker.')}
+  const key=new Map([...V.values()].map(v=>[v.name+'|'+v.size,v])),out=[];let merged=0,orph=0;
+  for(const it of data.videos){
+    const uses=(it.uses||[]).map(u=>({id:u.id||uid(),date:u.date||'',title:u.title||'',net:u.net||'',notes:u.notes||''}));
+    let v=key.get(it.name+'|'+it.size);
+    if(v){const ids=new Set(v.uses.map(u=>u.id));uses.forEach(u=>ids.has(u.id)||v.uses.push(u));v.tags=[...new Set([...v.tags,...(it.tags||[])])];v.used=v.used||!!it.used||v.uses.length>0;merged++}
+    else{v={folderId:null,path:it.path||it.name,name:it.name,size:it.size,added:Date.now(),duration:it.duration||null,thumb:-1,used:!!it.used||uses.length>0,tags:it.tags||[],uses,missing:true};key.set(it.name+'|'+it.size,v);orph++}
+    out.push(v);
+  }
+  await saveMany(out);fill();render();
+  toast(`Importado: ${merged} combinados, ${orph} pendientes de carpeta (se enlazan al añadir o actualizar la carpeta).`);
+}
+
+/* ---------- Eventos ---------- */
+$('#grid').addEventListener('click',async e=>{
+  const c=e.target.closest('.card');if(!c)return;const v=V.get(+c.dataset.id);
+  if(e.target.closest('.ck')){v.used=!v.used;await save(v)}else openVideo(v);
+});
+let dt;$('#q').addEventListener('input',()=>{clearTimeout(dt);dt=setTimeout(render,150)});
+['fStatus','fFolder','fTag','sort'].forEach(i=>$('#'+i).addEventListener('change',render));
+$('#bAdd').onclick=addFolder;$('#bFolders').onclick=foldersDlg;$('#bUpd').onclick=()=>updateAll();
+$('#bExp').onclick=exportJSON;$('#bImp').onclick=()=>$('#file').click();
+$('#file').onchange=e=>{if(e.target.files[0])importJSON(e.target.files[0]);e.target.value=''};
+$('#bPerm').onclick=async()=>{for(const f of folders.filter(f=>!perm.get(f.id)))await ensure(f,true);banner();render()};
+if('serviceWorker'in navigator)addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));
+load().catch(e=>toast('Error al iniciar: '+e.message));
+</script>
+</body>
+</html>

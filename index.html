@@ -146,7 +146,7 @@ header{position:sticky;top:0;z-index:5;background:#0b0c14ee;backdrop-filter:blur
 dialog{background:var(--bg);color:var(--tx);border:1px solid var(--ln);border-radius:16px;padding:0;width:min(1040px,94vw);max-height:92vh}
 dialog::backdrop{background:#000a}
 .dv{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(290px,1fr);max-height:92vh}
-.dv>div{padding:16px;overflow:auto;max-height:92vh}
+.dv>div{padding:16px;overflow:auto;overflow-x:hidden;max-height:92vh;min-width:0}
 video,.pimg{width:100%;max-height:70vh;background:#000;border-radius:12px}
 .pimg{display:block;object-fit:contain}
 #panel h2{font-size:15px;margin:0 36px 2px 0;word-break:break-all}
@@ -156,8 +156,17 @@ video,.pimg{width:100%;max-height:70vh;background:#000;border-radius:12px}
 .row{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-top:12px}
 .form{display:grid;gap:7px}.form textarea{min-height:52px;resize:vertical}
 .hist{list-style:none;padding:0;margin:0;display:grid;gap:7px}
-.hist li{display:flex;justify-content:space-between;gap:8px;background:var(--sf);border:1px solid var(--ln);border-radius:10px;padding:8px 10px}
-.hist button{border:0;background:none;color:var(--mu);padding:0 4px}
+.hist li{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;align-items:start;background:var(--sf);border:1px solid var(--ln);border-radius:10px;padding:9px 10px;min-width:0}
+.hist li>button{border:0;background:none;color:var(--mu);padding:0 4px}
+.hi{min-width:0}.hi p{margin:4px 0 0;overflow-wrap:anywhere}
+.hh{display:flex;flex-wrap:wrap;gap:6px;align-items:center}.hh b{font-weight:600}
+.nt{font-size:11px;background:var(--sf2);border:1px solid var(--ln);border-radius:8px;padding:0 8px;color:var(--mu)}
+.tt{display:block;margin-top:4px;overflow-wrap:anywhere}
+button.lk{display:inline-block;max-width:100%;border:0;background:none;padding:0;color:var(--ac2);text-align:left;text-decoration:underline;font:inherit;overflow-wrap:anywhere}
+button.lk:hover{background:none;color:var(--tx)}
+#uL[hidden]{display:none}
+.lp h2{margin:0 36px 2px 0;font-size:15px;overflow-wrap:anywhere}.lp .row a{color:var(--ac2)}
+.usg{font-size:11.5px;color:var(--mu);margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.list .usg{display:none}
 .fd{padding:18px;min-width:min(580px,90vw)}.fd h2{margin:0 0 12px;font-size:15px}
 .fr{display:flex;gap:8px;align-items:center;padding:9px 0;border-top:1px solid var(--ln)}.fr span:first-child{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis}
 #toast{position:fixed;bottom:20px;left:50%;transform:translateX(-50%);background:var(--sf2);border:1px solid #34374f;padding:10px 16px;border-radius:12px;display:none;z-index:20;max-width:90vw}
@@ -230,7 +239,7 @@ video,.pimg{width:100%;max-height:70vh;background:#000;border-radius:12px}
 <div id="info"><nav id="crumbs" hidden></nav><div id="banner"><span id="bt"></span><button class="pri" id="bPerm"><svg class="ic "><use href="#i-key"/></svg>Renovar permisos</button></div></div>
 <main id="grid"></main><div id="sent" style="height:1px"></div>
 </div></div>
-<dialog id="dlg"></dialog><dialog id="fdlg"></dialog><dialog id="ddlg"></dialog><dialog id="pdlg"></dialog><dialog id="adlg"></dialog>
+<dialog id="dlg"></dialog><dialog id="fdlg"></dialog><dialog id="ddlg"></dialog><dialog id="pdlg"></dialog><dialog id="adlg"></dialog><dialog id="ldlg"></dialog>
 <div id="toast" role="status"></div>
 <script>
 'use strict';
@@ -241,6 +250,10 @@ const uid=()=>crypto.randomUUID?crypto.randomUUID():Date.now().toString(36)+Math
 const I=(n,c='')=>`<svg class="ic ${c}"><use href="#i-${n}"/></svg>`;
 const IMG=/\.(jpe?g|png|gif|webp|avif|bmp|heic|heif|tiff?)$/i;
 const EXT=/\.(mp4|m4v|mov|webm|mkv|avi|mts|m2ts|mpg|mpeg|ogv)$/i;
+const lastUse=v=>v.uses.reduce((a,u)=>!a||u.date>a.date?u:a,null);
+const usgTxt=v=>{const l=lastUse(v);return l?`${v.uses.length} uso${v.uses.length===1?'':'s'} · último ${l.date}${l.net?' · '+l.net:''}`:''};
+const normLink=r=>{r=(r||'').trim();if(!r)return'';if(!/^https?:\/\//i.test(r))r='https://'+r;try{const u=new URL(r);return/^https?:$/.test(u.protocol)&&u.hostname.includes('.')?u.href:null}catch{return null}};
+const hostOf=l=>{try{return new URL(l).hostname.replace(/^www\./,'')}catch{return l}};
 const NETS=['TikTok','Instagram','YouTube','Facebook','X','LinkedIn','Threads'];
 let tT;const toast=m=>{const t=$('#toast');t.textContent=m;t.style.display='block';clearTimeout(tT);tT=setTimeout(()=>t.style.display='none',3800)};
 
@@ -357,7 +370,7 @@ function card(v){
   if(v.folder)return fcard(v);
   const c=document.createElement('article');c.className='card'+(v.used?' used':'')+(v.missing?' miss':'');c.dataset.id=v.id;setAr(c,v);if(sel.has(v.id))c.classList.add('selected');
   const t=v.tags.slice(0,3).map(x=>`<i>${esc(x)}</i>`).join('')+(v.tags.length>3?`<i>+${v.tags.length-3}</i>`:'');
-  c.innerHTML=`<div class="th"><img alt=""><span class="sk">${I('check')}</span><span class="ph">${v.missing?'No encontrado':v.thumb===-1?'Sin vista previa':''}</span>${v.missing?'':`<button class="dl" title="Descargar a tu carpeta" aria-label="Descargar">${I('down')}</button>`}<button class="fav${v.fav?' on':''}" title="Favorito" aria-label="Favorito">${I('heart')}</button><span class="dur" title="${v.kind==='photo'?'Foto':'Video'}">${I(v.kind==='photo'?'img':'cam')}${v.kind==='photo'?'':`<b>${fmt(v.duration)}</b>`}</span></div><div class="body"><div class="r1"><span class="nm" title="${esc(v.name)}">${esc(v.name)}</span><button class="ck" title="${v.used?`Usado ${v.uses.length} vez/veces`:'Sin usar'} · clic para cambiar">${I(v.used?'ccheck':'circle')}</button></div><div class="meta">${esc(fname(v))}${v.project?' · '+esc(v.project):''}${v.uses.length?' · '+v.uses.length+' uso(s)':''}</div><div class="r2"><div class="tg">${t}</div><button class="mb" title="Acciones" aria-label="Acciones">${I('more')}</button></div></div>`;
+  c.innerHTML=`<div class="th"><img alt=""><span class="sk">${I('check')}</span><span class="ph">${v.missing?'No encontrado':v.thumb===-1?'Sin vista previa':''}</span>${v.missing?'':`<button class="dl" title="Descargar a tu carpeta" aria-label="Descargar">${I('down')}</button>`}<button class="fav${v.fav?' on':''}" title="Favorito" aria-label="Favorito">${I('heart')}</button><span class="dur" title="${v.kind==='photo'?'Foto':'Video'}">${I(v.kind==='photo'?'img':'cam')}${v.kind==='photo'?'':`<b>${fmt(v.duration)}</b>`}</span></div><div class="body"><div class="r1"><span class="nm" title="${esc(v.name)}">${esc(v.name)}</span><button class="ck" title="${v.used?`Usado ${v.uses.length} vez/veces`:'Sin usar'} · clic para cambiar">${I(v.used?'ccheck':'circle')}</button></div>${v.uses.length?`<div class="usg" title="${esc(usgTxt(v))}">${esc(usgTxt(v))}</div>`:''}<div class="meta">${esc(fname(v))}${v.project?' · '+esc(v.project):''}${v.uses.length?' · '+esc(usgTxt(v)):''}</div><div class="r2"><div class="tg">${t}</div><button class="mb" title="Acciones" aria-label="Acciones">${I('more')}</button></div></div>`;
   dlBar(c,v);io.observe(c);return c;
 }
 function refreshCard(v){const o=$('#grid').querySelector(`[data-id="${v.id}"]`);if(o){io.unobserve(o);const n=card(v);n.dataset.i=o.dataset.i;o.replaceWith(n)}}
@@ -482,8 +495,8 @@ function panel(){
 <h3>Proyecto</h3><input id="pj" list="pjl" value="${esc(v.project)}" placeholder="Ej. Doggy Potter o Doggy Potter/Capítulo 1"><datalist id="pjl">${allProjects().map(p=>`<option value="${esc(p)}">`).join('')}</datalist>
 <h3>Descripción</h3><textarea id="ds" placeholder="Notas sobre este video (opcional)">${esc(v.desc)}</textarea>
 <h3>Etiquetas</h3><div class="tg big">${v.tags.map(t=>`<i>${esc(t)}<b data-t="${esc(t)}">×</b></i>`).join('')}<input id="tagIn" list="tagl" placeholder="Añadir etiqueta…"></div><datalist id="tagl">${allTags().map(t=>`<option value="${esc(t)}">`).join('')}</datalist>
-<h3>Registrar uso</h3><div class="form"><input type="date" id="uD" value="${today}"><input id="uT" placeholder="Nombre de la publicación"><input id="uN" list="netl" placeholder="Red social"><datalist id="netl">${NETS.map(n=>`<option>${n}</option>`).join('')}</datalist><textarea id="uO" placeholder="Notas (opcional)"></textarea><button class="pri" data-a="use"><svg class="ic "><use href="#i-plus"/></svg>Registrar uso</button></div>
-<h3>Historial</h3><ul class="hist">${[...v.uses].sort((a,b)=>b.date.localeCompare(a.date)).map(u=>`<li><div><b>${esc(u.date)}</b> ${esc(u.title)} <span class="mu">${esc(u.net)}</span>${u.notes?`<p class="mu">${esc(u.notes)}</p>`:''}</div><button data-u="${u.id}" title="Eliminar uso">✕</button></li>`).join('')||'<li class="mu">Sin usos registrados</li>'}</ul>`;
+<h3>Registrar uso</h3><div class="form"><input type="date" id="uD" value="${today}"><input id="uN" list="netl" placeholder="Red social"><datalist id="netl">${NETS.map(n=>`<option>${n}</option>`).join('')}</datalist><input id="uL" type="url" placeholder="Link de la publicación (opcional)" hidden autocomplete="off"><input id="uT" placeholder="Nombre de la publicación (opcional si pones link)"><textarea id="uO" placeholder="Notas (opcional)"></textarea><button class="pri" data-a="use"><svg class="ic "><use href="#i-plus"/></svg>Registrar uso</button></div>
+<h3>Historial</h3><ul class="hist">${[...v.uses].sort((a,b)=>b.date.localeCompare(a.date)).map(u=>{const lbl=u.title||(u.link?hostOf(u.link):'');return `<li><div class="hi"><div class="hh"><b>${esc(u.date)}</b>${u.net?`<span class="nt">${esc(u.net)}</span>`:''}</div>${lbl?`<span class="tt">${u.link?`<button class="lk" data-l="${u.id}" title="Ver el video usado">${esc(lbl)}</button>`:esc(lbl)}</span>`:''}${u.notes?`<p class="mu">${esc(u.notes)}</p>`:''}</div><button data-u="${u.id}" title="Eliminar uso">✕</button></li>`}).join('')||'<li class="mu">Sin usos registrados</li>'}</ul>`;
 }
 $('#dlg').addEventListener('close',()=>{const p=$('#vp');if(p){p.pause?.();p.removeAttribute('src');p.load?.()}if(vurl)URL.revokeObjectURL(vurl);vurl=null;fill()});
 $('#dlg').addEventListener('click',async e=>{
@@ -495,13 +508,27 @@ $('#dlg').addEventListener('click',async e=>{
   else if(a==='fav'){v.fav=!v.fav;await save(v);panel()}
   else if(a==='dl')download(v);
   else if(a==='use'){
-    const title=$('#uT').value.trim(),date=$('#uD').value;
-    if(!title||!date)return toast('Indica la fecha y el nombre de la publicación.');
-    v.uses.push({id:uid(),date,title,net:$('#uN').value.trim(),notes:$('#uO').value.trim()});v.used=true;await save(v);panel();
+    const title=$('#uT').value.trim(),date=$('#uD').value,rl=$('#uL').value.trim(),link=normLink(rl);
+    if(link===null)return toast('El link no es válido. Pega la dirección completa de la publicación.');
+    if(!date||(!title&&!link))return toast('Indica la fecha y el nombre o el link de la publicación.');
+    v.uses.push({id:uid(),date,title,link:link||'',net:$('#uN').value.trim(),notes:$('#uO').value.trim()});v.used=true;await save(v);panel();
   }
+  else if(t.dataset.l){const u=v.uses.find(x=>x.id===t.dataset.l);if(u)openUse(v,u)}
   else if(t.dataset.u){v.uses=v.uses.filter(u=>u.id!==t.dataset.u);await save(v);panel()}
   else if(t.dataset.t){v.tags=v.tags.filter(x=>x!==t.dataset.t);await save(v);panel()}
 });
+$('#dlg').addEventListener('input',e=>{if(e.target.id==='uN'){const l=$('#uL');if(l)l.hidden=!e.target.value.trim()}});
+let lurl=null;
+async function openUse(v,u){
+  const p=$('#vp');if(p&&p.pause)p.pause();
+  const d=$('#ldlg'),isP=v.kind==='photo',lbl=u.title||hostOf(u.link);
+  d.innerHTML=`<div class="fd lp"><button class="ibtn x" data-a="close" title="Cerrar" aria-label="Cerrar">${I('x')}</button><h2>${esc(lbl)}</h2><p class="mu">${esc(u.date)}${u.net?' · '+esc(u.net):''} · ${esc(v.name)}</p>${isP?'<img id="lv" class="pimg" alt="">':'<video id="lv" controls preload="metadata"></video>'}<p id="lm" class="mu"></p><div class="row"><a href="${esc(u.link)}" target="_blank" rel="noopener noreferrer">Abrir la publicación ↗</a></div></div>`;
+  d.showModal();
+  try{const f=await fileOf(v);lurl=URL.createObjectURL(f);const el=$('#lv');el.src=lurl;el.onerror=()=>{$('#lm').textContent='Este formato no se puede reproducir en el navegador.'}}
+  catch{$('#lm').textContent='No se puede abrir el archivo. Renueva el permiso de la carpeta o actualiza la carpeta.'}
+}
+$('#ldlg').addEventListener('click',e=>{if(e.target===e.currentTarget||e.target.closest('[data-a="close"]'))e.currentTarget.close()});
+$('#ldlg').addEventListener('close',()=>{const p=$('#lv');if(p){p.pause?.();p.removeAttribute('src');p.load?.()}if(lurl)URL.revokeObjectURL(lurl);lurl=null;$('#ldlg').innerHTML=''});
 $('#dlg').addEventListener('keydown',async e=>{
   if(e.target.id==='tagIn'&&(e.key==='Enter'||e.key===',')){e.preventDefault();
     const t=e.target.value.trim().toLowerCase().replace(/,/g,'');if(!t)return;

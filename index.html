@@ -165,6 +165,7 @@ video,.pimg{width:100%;max-height:70vh;background:#000;border-radius:12px}
 button.lk{display:inline-block;max-width:100%;border:0;background:none;padding:0;color:var(--ac2);text-align:left;text-decoration:underline;font:inherit;overflow-wrap:anywhere}
 button.lk:hover{background:none;color:var(--tx)}
 #uL[hidden]{display:none}
+.emb{display:block;width:100%;margin:12px auto 0;border:0;border-radius:12px;background:#fff}#ldlg{width:min(720px,94vw)}
 .lp h2{margin:0 36px 2px 0;font-size:15px;overflow-wrap:anywhere}.lp .row a{color:var(--ac2)}
 .usg{font-size:11.5px;color:var(--mu);margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.list .usg{display:none}
 .fd{padding:18px;min-width:min(580px,90vw)}.fd h2{margin:0 0 12px;font-size:15px}
@@ -518,16 +519,41 @@ $('#dlg').addEventListener('click',async e=>{
   else if(t.dataset.t){v.tags=v.tags.filter(x=>x!==t.dataset.t);await save(v);panel()}
 });
 $('#dlg').addEventListener('input',e=>{if(e.target.id==='uN'){const l=$('#uL');if(l)l.hidden=!e.target.value.trim()}});
-let lurl=null;
-async function openUse(v,u){
-  const p=$('#vp');if(p&&p.pause)p.pause();
-  const d=$('#ldlg'),isP=v.kind==='photo',lbl=u.title||hostOf(u.link);
-  d.innerHTML=`<div class="fd lp"><button class="ibtn x" data-a="close" title="Cerrar" aria-label="Cerrar">${I('x')}</button><h2>${esc(lbl)}</h2><p class="mu">${esc(u.date)}${u.net?' · '+esc(u.net):''} · ${esc(v.name)}</p>${isP?'<img id="lv" class="pimg" alt="">':'<video id="lv" controls preload="metadata"></video>'}<p id="lm" class="mu"></p><div class="row"><a href="${esc(u.link)}" target="_blank" rel="noopener noreferrer">Abrir la publicación ↗</a></div></div>`;
-  d.showModal();
-  try{const f=await fileOf(v);lurl=URL.createObjectURL(f);const el=$('#lv');el.src=lurl;el.onerror=()=>{$('#lm').textContent='Este formato no se puede reproducir en el navegador.'}}
+let lurl=null,lcur=null;
+function embedOf(l){
+  let u;try{u=new URL(l)}catch{return null}
+  const h=u.hostname.replace(/^(www|m|mobile)\./,''),p=u.pathname.split('/').filter(Boolean),q=u.searchParams;
+  if(h==='instagram.com'){const i=p.findIndex(x=>['p','reel','reels','tv'].includes(x));
+    return i>=0&&p[i+1]?{src:`https://www.instagram.com/${p[i]==='reels'?'reel':p[i]}/${p[i+1]}/embed/`,w:400,h:640}:null}
+  if(h==='youtu.be'&&p[0])return{src:`https://www.youtube.com/embed/${p[0]}`,w:640,h:360};
+  if(h==='youtube.com'){
+    if(p[0]==='shorts'&&p[1])return{src:`https://www.youtube.com/embed/${p[1]}`,w:360,h:640};
+    const id=q.get('v')||(['embed','live'].includes(p[0])?p[1]:'');
+    return id?{src:`https://www.youtube.com/embed/${id}`,w:640,h:360}:null}
+  if(h==='tiktok.com'){const i=p.indexOf('video');return i>=0&&/^\d+$/.test(p[i+1]||'')?{src:`https://www.tiktok.com/embed/v2/${p[i+1]}`,w:340,h:700}:null}
+  if(h==='facebook.com'||h==='fb.watch'||h==='fb.com')return{src:`https://www.facebook.com/plugins/video.php?href=${encodeURIComponent(l)}&show_text=false&width=500`,w:500,h:p.includes('reel')?600:400};
+  if(h==='x.com'||h==='twitter.com'){const i=p.indexOf('status');return i>=0&&/^\d+$/.test(p[i+1]||'')?{src:`https://platform.twitter.com/embed/Tweet.html?id=${p[i+1]}&theme=dark`,w:500,h:600}:null}
+  if(h==='threads.net'||h==='threads.com'){const i=p.indexOf('post');return i>=0&&p[i+1]?{src:`https://www.${h}/${p[0]}/post/${p[i+1]}/embed`,w:420,h:620}:null}
+  if(h==='linkedin.com'){const m=l.match(/(activity|ugcPost|share)[-:](\d+)/);return m?{src:`https://www.linkedin.com/embed/feed/update/urn:li:${m[1]}:${m[2]}`,w:500,h:600}:null}
+  return null;
+}
+async function localMedia(){
+  const {v}=lcur,box=$('#lbox');if(!box)return;
+  box.innerHTML=(v.kind==='photo'?'<img id="lv" class="pimg" alt="">':'<video id="lv" controls preload="metadata"></video>')+'<p id="lm" class="mu"></p>';
+  try{const f=await fileOf(v);if(lurl)URL.revokeObjectURL(lurl);lurl=URL.createObjectURL(f);const el=$('#lv');el.src=lurl;el.onerror=()=>{$('#lm').textContent='Este formato no se puede reproducir en el navegador.'}}
   catch{$('#lm').textContent='No se puede abrir el archivo. Renueva el permiso de la carpeta o actualiza la carpeta.'}
 }
-$('#ldlg').addEventListener('click',e=>{if(e.target===e.currentTarget||e.target.closest('[data-a="close"]'))e.currentTarget.close()});
+function openUse(v,u){
+  const p=$('#vp');if(p&&p.pause)p.pause();
+  lcur={v,u};const d=$('#ldlg'),lbl=u.title||hostOf(u.link),em=embedOf(u.link);
+  d.innerHTML=`<div class="fd lp"><button class="ibtn x" data-a="close" title="Cerrar" aria-label="Cerrar">${I('x')}</button><h2>${esc(lbl)}</h2><p class="mu">${esc(u.date)}${u.net?' · '+esc(u.net):''}</p><div id="lbox">${em?`<iframe class="emb" src="${esc(em.src)}" style="max-width:${em.w}px;height:min(${em.h}px,70vh)" allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowfullscreen referrerpolicy="strict-origin-when-cross-origin" sandbox="allow-scripts allow-same-origin allow-popups allow-popups-to-escape-sandbox allow-presentation"></iframe>`:'<p class="mu">No pude incrustar este link (puede ser un link corto o una red no compatible). Ábrelo en la red social o mira tu archivo.</p>'}</div><div class="row"><a href="${esc(u.link)}" target="_blank" rel="noopener noreferrer">Abrir en la red social ↗</a>${em?'<button data-a="local">Ver mi archivo</button>':''}</div></div>`;
+  d.showModal();
+  if(!em)localMedia();
+}
+$('#ldlg').addEventListener('click',e=>{
+  if(e.target===e.currentTarget||e.target.closest('[data-a="close"]'))e.currentTarget.close();
+  else if(e.target.dataset.a==='local'){e.target.remove();localMedia()}
+});
 $('#ldlg').addEventListener('close',()=>{const p=$('#lv');if(p){p.pause?.();p.removeAttribute('src');p.load?.()}if(lurl)URL.revokeObjectURL(lurl);lurl=null;$('#ldlg').innerHTML=''});
 $('#dlg').addEventListener('keydown',async e=>{
   if(e.target.id==='tagIn'&&(e.key==='Enter'||e.key===',')){e.preventDefault();

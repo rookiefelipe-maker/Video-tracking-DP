@@ -53,6 +53,12 @@ button[hidden]{display:none}
 .selected .sk{background:var(--ac);border-color:var(--ac);color:#fff}
 .card.selected .th{border-color:var(--ac2);box-shadow:0 0 0 2px var(--ac)}
 #bEdit.on{background:var(--ac);border-color:var(--ac);color:#fff}
+.tg2{display:inline-flex;width:16px;justify-content:center;color:var(--mu);flex:none}
+.tg2 .ic{width:14px;height:14px;transform:rotate(-90deg);transition:transform .15s}.tg2.open .ic{transform:none}
+.pn .ni{padding:6px 8px;gap:6px}
+.drop{display:flex;flex-direction:column;align-items:center;gap:8px;border:1.5px dashed #3a3d57;border-radius:14px;padding:20px;margin:12px 0;text-align:center}
+.drop.over{border-color:var(--ac);background:var(--acs)}.drop .ic.xl{margin:0;color:var(--ac2)}
+#alog:empty{display:none}
 .sep{border:0;border-top:1px solid var(--ln);margin:8px 4px}
 .dlp{margin-top:auto;display:flex;flex-direction:column;gap:8px;border-top:1px solid var(--ln);padding-top:12px}
 .dlp[hidden]{display:none}
@@ -219,12 +225,12 @@ video,.pimg{width:100%;max-height:70vh;background:#000;border-radius:12px}
   <select id="sort"><option value="name">Orden: Nombre</option><option value="new">Orden: Más recientes</option><option value="dur">Orden: Duración</option><option value="uses">Orden: Más usados</option></select>
   <span class="cnt" id="cnt"></span><button id="bEdit"><svg class="ic"><use href="#i-pencil"/></svg>Editar</button>
  </div>
- <div id="selbar" hidden><span id="selN"></span><button data-s="all" id="selAll"></button><button data-s="none">Ninguno</button><span class="sp"></span><label class="pj"><svg class="ic"><use href="#i-layers"/></svg><input id="selPj" list="selPjl" placeholder="Proyecto de destino…" autocomplete="off"><datalist id="selPjl"></datalist></label><button class="pri" data-s="assign">Asignar</button><button data-s="unassign">Quitar proyecto</button><button data-s="done">Listo</button></div>
+ <div id="selbar" hidden><span id="selN"></span><button data-s="all" id="selAll"></button><button data-s="none">Ninguno</button><span class="sp"></span><label class="pj"><svg class="ic"><use href="#i-layers"/></svg><input id="selPj" list="selPjl" placeholder="Proyecto (usa / para subproyectos)" autocomplete="off"><datalist id="selPjl"></datalist></label><button class="pri" data-s="assign">Asignar</button><button data-s="unassign">Quitar proyecto</button><button data-s="done">Listo</button></div>
 </header>
 <div id="info"><nav id="crumbs" hidden></nav><div id="banner"><span id="bt"></span><button class="pri" id="bPerm"><svg class="ic "><use href="#i-key"/></svg>Renovar permisos</button></div></div>
 <main id="grid"></main><div id="sent" style="height:1px"></div>
 </div></div>
-<dialog id="dlg"></dialog><dialog id="fdlg"></dialog><dialog id="ddlg"></dialog><dialog id="pdlg"></dialog>
+<dialog id="dlg"></dialog><dialog id="fdlg"></dialog><dialog id="ddlg"></dialog><dialog id="pdlg"></dialog><dialog id="adlg"></dialog>
 <div id="toast" role="status"></div>
 <script>
 'use strict';
@@ -251,7 +257,7 @@ const saveMany=a=>new Promise((res,rej)=>{const t=db.transaction('videos','readw
   a.forEach(v=>{const r=s.put(v);r.onsuccess=()=>{v.id=r.result;V.set(v.id,v)}});t.oncomplete=res;t.onerror=()=>rej(t.error)});
 
 /* ---------- Estado ---------- */
-let folders=[],V=new Map(),perm=new Map(),list=[],shown=0,cur=null,vurl=null,nav={fid:null,dir:[]},sec='all',proj='',pOpen=true,mode='grid',editing=false,sel=new Set(),projs=[];
+let folders=[],V=new Map(),perm=new Map(),list=[],shown=0,cur=null,vurl=null,nav={fid:null,dir:[]},sec='all',proj='',pOpen=true,mode='grid',editing=false,sel=new Set(),projs=[],pX=new Set();
 try{mode=localStorage.getItem('mt-mode')==='list'?'list':'grid';pOpen=localStorage.getItem('mt-po')!=='0'}catch{}
 const fname=v=>folders.find(f=>f.id===v.folderId)?.name||'Sin carpeta';
 const allTags=()=>[...new Set([...V.values()].flatMap(v=>v.tags))].sort();
@@ -286,7 +292,7 @@ async function scan(f){
     if(v){if(v.missing||v.size!==file.size){if(v.size!==file.size)v.thumb=0;v.missing=false;v.size=file.size;out.push(v)}}
     else{const k=file.name+'|'+file.size,o=orph.get(k);
       if(o){orph.delete(k);Object.assign(o,{folderId:f.id,path:p,missing:false});out.push(o)}
-      else{out.push({folderId:f.id,path:p,name:file.name,size:file.size,kind:IMG.test(file.name)?'photo':'video',added:Date.now(),duration:null,thumb:0,used:false,tags:[],uses:[],missing:false});added++}}
+      else{out.push({folderId:f.id,path:p,name:file.name,size:file.size,kind:IMG.test(file.name)?'photo':'video',added:Date.now(),project:projFor(f,path),duration:null,thumb:0,used:false,tags:[],uses:[],missing:false});added++}}
   }
   for(const v of idx.values())if(!seen.has(v.path)&&!v.missing){v.missing=true;out.push(v);gone++}
   await saveMany(out);return{added,gone};
@@ -357,7 +363,7 @@ function card(v){
 function refreshCard(v){const o=$('#grid').querySelector(`[data-id="${v.id}"]`);if(o){io.unobserve(o);const n=card(v);n.dataset.i=o.dataset.i;o.replaceWith(n)}}
 function render(){
   const q=$('#q').value.trim().toLowerCase(),st=$('#fStatus').value,kd=$('#fKind').value,fo=$('#fFolder').value,tg=$('#fTag').value,g=$('#grid'),ex=sec==='explore',tr=sec==='trash';
-  const ok=v=>(!q||v.name.toLowerCase().includes(q)||(v.desc||'').toLowerCase().includes(q)||v.tags.some(t=>t.includes(q)))&&(st==='all'||(st==='used')===v.used)&&(kd==='all'||(v.kind||'video')===kd)&&(!tg||v.tags.includes(tg))&&!!v.trashed===tr&&(sec!=='fav'||v.fav)&&(sec!=='proj'||(v.project||'')===proj);
+  const ok=v=>(!q||v.name.toLowerCase().includes(q)||(v.desc||'').toLowerCase().includes(q)||v.tags.some(t=>t.includes(q)))&&(st==='all'||(st==='used')===v.used)&&(kd==='all'||(v.kind||'video')===kd)&&(!tg||v.tags.includes(tg))&&!!v.trashed===tr&&(sec!=='fav'||v.fav)&&(sec!=='proj'||inProj(v,proj));
   const all=[...V.values()],live=all.filter(v=>!v.trashed),sf=SORT[$('#sort').value];
   $('#fFolder').hidden=ex;selUI();
   if(!ex)list=all.filter(v=>ok(v)&&(fo==='all'||String(v.folderId)===fo)).sort(sf);
@@ -388,7 +394,7 @@ function render(){
 }
 const fidOf=v=>v.folderId==null?0:v.folderId;
 const fn0=id=>id===0?'Sin carpeta':folders.find(f=>f.id===id)?.name||'';
-const allProjects=()=>[...new Set([...projs,...[...V.values()].map(v=>v.project)].filter(Boolean))].sort((a,b)=>a.localeCompare(b));
+const allProjects=()=>{const s=new Set();[...projs,...[...V.values()].map(v=>v.project)].filter(Boolean).forEach(p=>{const a=p.split('/');for(let i=1;i<=a.length;i++)s.add(a.slice(0,i).join('/'))});return [...s].sort((a,b)=>a.localeCompare(b,undefined,{numeric:true}))};
 function fcard(d){
   const c=document.createElement('article');c.className='card fold';c.dataset.fid=d.fid;c.dataset.dir=JSON.stringify(d.dir);
   c.innerHTML=`<div class="th">${I('folder')}</div><div class="body"><div class="r1"><span class="nm" title="${esc(d.name)}">${esc(d.name)}</span></div><div class="sub mu">${d.total} elementos · ${d.unused} sin usar${d.noperm?' · sin permiso':''}</div></div>`;
@@ -396,16 +402,19 @@ function fcard(d){
 }
 function side(){
   const live=[...V.values()].filter(v=>!v.trashed),st=$('#fStatus').value,kd=$('#fKind').value,P=new Map(),al=sec==='all';
-  live.forEach(v=>{const k=v.project||'';P.set(k,(P.get(k)||0)+1)});
-  projs.forEach(k=>{if(!P.has(k))P.set(k,0)});
+  const T=new Map(),ens=k=>{const a=k.split('/');for(let i=1;i<=a.length;i++){const x=a.slice(0,i).join('/');if(!T.has(x))T.set(x,{n:0})}};
+  let nop=0;live.forEach(v=>{if(!v.project){nop++;return}ens(v.project);const a=v.project.split('/');for(let i=1;i<=a.length;i++)T.get(a.slice(0,i).join('/')).n++});
+  projs.forEach(ens);
   const it=(k,ic,t,c,on,p)=>`<button class="ni${on?' on':''}" data-k="${k}"${p!=null?` data-p="${esc(p)}"`:''} title="${esc(t)}">${I(ic)}<span class="lbl">${esc(t)}</span>${k==='proj'&&p?`<span class="ed" data-ed="${esc(p)}" title="Renombrar proyecto">${I('pencil')}</span><span class="ed" data-del="${esc(p)}" title="Eliminar proyecto">${I('trash')}</span>`:''}<span class="cn">${c}</span></button>`;
-  const pr=[...P.keys()].sort((a,b)=>a===''?1:b===''?-1:a.localeCompare(b));
+  const kids=pa=>[...T.keys()].filter(k=>pa===''?!k.includes('/'):k.startsWith(pa+'/')&&!k.slice(pa.length+1).includes('/')).sort((a,b)=>a.localeCompare(b,undefined,{numeric:true}));
+  const prow=k=>{const ch=kids(k),nm=k.split('/').pop(),on=sec==='proj'&&proj===k,q=esc(k);
+    return `<div class="pn"><button class="ni${on?' on':''}" data-k="proj" data-p="${q}" title="${q}">${ch.length?`<span class="tg2${pX.has(k)?' open':''}" data-x="${q}">${I('chev')}</span>`:'<span class="tg2"></span>'}${I('folder')}<span class="lbl">${esc(nm)}</span><span class="ed" data-add="${q}" title="Nuevo subproyecto">${I('plus')}</span><span class="ed" data-ed="${q}" title="Renombrar">${I('pencil')}</span><span class="ed" data-del="${q}" title="Eliminar">${I('trash')}</span><span class="cn">${T.get(k).n}</span></button>${ch.length&&pX.has(k)?`<div class="sub2">${ch.map(prow).join('')}</div>`:''}</div>`};
   $('#nav').innerHTML=it('all','home','Biblioteca',live.length,al&&st==='all'&&kd==='all')+it('videos','cam','Videos',live.filter(v=>v.kind!=='photo').length,al&&kd==='video'&&st==='all')+it('photos','img','Fotos',live.filter(v=>v.kind==='photo').length,al&&kd==='photo'&&st==='all')
    +it('used','ccheck','Usados',live.filter(v=>v.used).length,al&&st==='used'&&kd==='all')
    +it('unused','circle','Sin usar',live.filter(v=>!v.used).length,al&&st==='unused'&&kd==='all')
    +it('fav','star','Favoritos',live.filter(v=>v.fav).length,sec==='fav')
-   +`<button class="ni" data-k="pt" title="Por proyecto">${I('layers')}<span class="lbl">Por proyecto</span><span class="ed pa" data-add="1" title="Nuevo proyecto">${I('plus')}</span><span class="chv${pOpen?' open':''}">${I('chev')}</span></button>`
-   +(pOpen&&pr.length?`<div class="sub2">${pr.map(k=>it('proj','folder',k||'Sin proyecto',P.get(k),sec==='proj'&&proj===k,k)).join('')}</div>`:'')
+   +`<button class="ni" data-k="pt" title="Por proyecto">${I('layers')}<span class="lbl">Por proyecto</span><span class="ed pa" data-addroot="1" title="Nuevo proyecto">${I('plus')}</span><span class="chv${pOpen?' open':''}">${I('chev')}</span></button>`
+   +(pOpen&&(T.size||nop)?`<div class="sub2">${kids('').map(prow).join('')}${nop?it('proj','folder','Sin proyecto',nop,sec==='proj'&&proj==='',''):''}</div>`:'')
    +it('explore','hdd','Explorador',folders.length,sec==='explore')+'<hr class="sep">'
    +it('trash','trash','Papelera',V.size-live.length,sec==='trash');
 }
@@ -470,7 +479,7 @@ function panel(){
   const v=cur,today=new Date().toLocaleDateString('sv');
   $('#panel').innerHTML=`<button class="ibtn x" data-a="close" title="Cerrar" aria-label="Cerrar"><svg class="ic "><use href="#i-x"/></svg></button><h2>${esc(v.name)}</h2><p class="mu">${esc(fname(v))} / ${esc(v.path)}${v.missing?' · no encontrado':''}</p>
 <div class="row"><button data-a="used" class="${v.used?'pri':''}"><svg class="ic "><use href="#i-check"/></svg>${v.used?'Usado':'Marcar como usado'}</button><button data-a="fav" class="${v.fav?'pri':''}"><svg class="ic "><use href="#i-heart"/></svg>${v.fav?'Favorito':'Añadir a favoritos'}</button><button data-a="dl">${I('down')}Descargar</button><span class="mu">${v.uses.length} uso(s)</span></div>
-<h3>Proyecto</h3><input id="pj" list="pjl" value="${esc(v.project)}" placeholder="Ej. Doggy Potter"><datalist id="pjl">${allProjects().map(p=>`<option value="${esc(p)}">`).join('')}</datalist>
+<h3>Proyecto</h3><input id="pj" list="pjl" value="${esc(v.project)}" placeholder="Ej. Doggy Potter o Doggy Potter/Capítulo 1"><datalist id="pjl">${allProjects().map(p=>`<option value="${esc(p)}">`).join('')}</datalist>
 <h3>Descripción</h3><textarea id="ds" placeholder="Notas sobre este video (opcional)">${esc(v.desc)}</textarea>
 <h3>Etiquetas</h3><div class="tg big">${v.tags.map(t=>`<i>${esc(t)}<b data-t="${esc(t)}">×</b></i>`).join('')}<input id="tagIn" list="tagl" placeholder="Añadir etiqueta…"></div><datalist id="tagl">${allTags().map(t=>`<option value="${esc(t)}">`).join('')}</datalist>
 <h3>Registrar uso</h3><div class="form"><input type="date" id="uD" value="${today}"><input id="uT" placeholder="Nombre de la publicación"><input id="uN" list="netl" placeholder="Red social"><datalist id="netl">${NETS.map(n=>`<option>${n}</option>`).join('')}</datalist><textarea id="uO" placeholder="Notas (opcional)"></textarea><button class="pri" data-a="use"><svg class="ic "><use href="#i-plus"/></svg>Registrar uso</button></div>
@@ -514,7 +523,7 @@ $('#fdlg').addEventListener('click',async e=>{
   else if(t.dataset.rm){
     if(!confirm(`¿Quitar "${f.name}"? No se borra nada de tu disco.`))return;
     for(const v of [...V.values()].filter(v=>v.folderId===f.id)){
-      if(v.used||v.tags.length||v.uses.length||v.fav||v.project||v.desc){Object.assign(v,{folderId:null,missing:true});await put('videos',v)}
+      if(v.used||v.tags.length||v.uses.length||v.fav||v.desc){Object.assign(v,{folderId:null,missing:true});await put('videos',v)}
       else{V.delete(v.id);await del('videos',v.id);await del('thumbs',v.id)}}
     await del('folders',f.id);folders=folders.filter(x=>x.id!==f.id);fill();render();banner();foldersDlg();
   }
@@ -579,7 +588,7 @@ cm.addEventListener('click',async e=>{
   else if(a==='dl')download(v);
   else if(a==='used'){v.used=!v.used;await save(v)}
   else if(a==='fav'){v.fav=!v.fav;await save(v)}
-  else if(a==='proj'){const p=prompt('Proyecto de este video (vacío para quitarlo):',v.project||'');if(p===null)return;v.project=p.trim();await save(v);if(sec==='proj'&&v.project!==proj)dropCard(v)}
+  else if(a==='proj'){const p=prompt('Proyecto de este video (vacío para quitarlo):',v.project||'');if(p===null)return;v.project=normProj(p);await save(v);if(sec==='proj'&&!inProj(v,proj))dropCard(v)}
   else if(a==='trash'){v.trashed=true;await put('videos',v);dropCard(v);toast('Movido a la papelera. El archivo original no se toca.')}
   else if(a==='restore'){v.trashed=false;await put('videos',v);dropCard(v);toast('Video restaurado.')}
   else if(a==='del'){if(!confirm('¿Eliminar este registro definitivamente? Se pierde su historial. El archivo del disco no se borra, y si sigue en la carpeta volverá a aparecer al actualizarla.'))return;
@@ -594,25 +603,33 @@ addEventListener('keydown',e=>{
 const applyMode=()=>{$('#grid').classList.toggle('list',mode==='list');document.querySelectorAll('.seg button').forEach(b=>b.classList.toggle('on',b.dataset.m===mode));setZoom(true)};
 $('.seg').addEventListener('click',e=>{const m=e.target.dataset.m;if(!m)return;mode=m;try{localStorage.setItem('mt-mode',m)}catch{}applyMode()});
 async function renameProj(old){
-  const n=(prompt('Nuevo nombre del proyecto:',old)||'').trim();if(!n||n===old)return;
-  if(allProjects().includes(n)&&!confirm(`Ya existe "${n}". ¿Fusionar los videos de ambos proyectos?`))return;
-  const ch=[...V.values()].filter(v=>v.project===old);ch.forEach(v=>v.project=n);await saveMany(ch);projs=[...new Set(projs.map(x=>x===old?n:x))];await saveProjs();
-  if(sec==='proj'&&proj===old)proj=n;fill();render();toast(`Proyecto renombrado a "${n}".`);
+  const i=old.lastIndexOf('/'),par=i<0?'':old.slice(0,i),cur=old.slice(i+1);
+  const nn=normProj(prompt('Nuevo nombre:',cur)||'');if(!nn||nn===cur)return;
+  const n=par?par+'/'+nn:nn,pre=old+'/';
+  if(allProjects().includes(n)&&!confirm(`Ya existe "${n}". ¿Fusionar los elementos de ambos proyectos?`))return;
+  const mv=p=>p===old?n:p.startsWith(pre)?n+p.slice(old.length):p;
+  const ch=[...V.values()].filter(v=>v.project&&mv(v.project)!==v.project);ch.forEach(v=>v.project=mv(v.project));await saveMany(ch);
+  projs=[...new Set(projs.map(mv))];await saveProjs();
+  if(sec==='proj'&&(proj===old||proj.startsWith(pre)))proj=mv(proj);
+  if(pX.delete(old))pX.add(n);
+  fill();render();toast(`Renombrado a "${nn}".`);
 }
 $('#side').addEventListener('click',e=>{
-  if(e.target.closest('[data-add]')){newProjDlg();return}
+  const xx=e.target.closest('[data-x]');if(xx){const k=xx.dataset.x;pX.has(k)?pX.delete(k):pX.add(k);side();return}
+  if(e.target.closest('[data-addroot]')){newProjDlg('');return}
+  const ad=e.target.closest('[data-add]');if(ad){newProjDlg(ad.dataset.add);return}
   const ed=e.target.closest('[data-ed]');if(ed){renameProj(ed.dataset.ed);return}
   const dd=e.target.closest('[data-del]');if(dd){delProj(dd.dataset.del);return}
   const b=e.target.closest('[data-k]');if(!b)return;const k=b.dataset.k;
   if(k==='pt'){pOpen=!pOpen;try{localStorage.setItem('mt-po',pOpen?1:0)}catch{}return side()}
   $('#fStatus').value=k==='used'||k==='unused'?k:'all';
   $('#fKind').value=k==='videos'?'video':k==='photos'?'photo':'all';
-  if(k==='proj'){sec='proj';proj=b.dataset.p}else sec=['used','unused','all','videos','photos'].includes(k)?'all':k;
+  if(k==='proj'){sec='proj';proj=b.dataset.p;if(proj)pX.add(proj)}else sec=['used','unused','all','videos','photos'].includes(k)?'all':k;
   if(sec==='explore')nav={fid:null,dir:[]};
   editing=false;sel.clear();render();scrollTo(0,0);
 });
 $('#dlg').addEventListener('change',async e=>{
-  if(e.target.id==='pj')cur.project=e.target.value.trim();else if(e.target.id==='ds')cur.desc=e.target.value.trim();else return;
+  if(e.target.id==='pj')cur.project=normProj(e.target.value);else if(e.target.id==='ds')cur.desc=e.target.value.trim();else return;
   await save(cur);fill();
 });
 /* ---------- Descargas (copia desde la ubicación original a una carpeta elegida) ---------- */
@@ -726,17 +743,18 @@ function syncSel(){document.querySelectorAll('#grid .card[data-id]').forEach(c=>
 function startEdit(name){editing=true;sel.clear();render();$('#selPj').value=name||'';if(name)toast(`Selecciona los videos para «${name}» y pulsa Asignar.`)}
 function endEdit(){editing=false;sel.clear();render()}
 async function assignSel(name,clear){
-  const ch=[...sel].map(id=>V.get(id)).filter(Boolean);name=(name||'').trim();
+  const ch=[...sel].map(id=>V.get(id)).filter(Boolean);name=normProj(name||'');
   if(!ch.length)return toast('Selecciona al menos un video.');
   if(!clear&&!name)return toast('Escribe o elige el proyecto de destino.');
   const to=clear?'':name;ch.forEach(v=>v.project=to);await saveMany(ch);sel.clear();
-  ch.forEach(v=>{if(sec==='proj'&&(v.project||'')!==proj)dropCard(v);else refreshCard(v)});
+  ch.forEach(v=>{if(sec==='proj'&&!inProj(v,proj))dropCard(v);else refreshCard(v)});
   syncSel();stats();
   toast(clear?`${ch.length} video(s) quedaron sin proyecto.`:`${ch.length} video(s) asignados a «${to}». Siguen en la Biblioteca.`);
 }
-function newProjDlg(){
+let npParent='';
+function newProjDlg(par=''){npParent=par;
   const live=[...V.values()].filter(v=>!v.trashed),d=$('#pdlg');
-  d.innerHTML=`<div class="fd"><button class="ibtn x" data-a="close" title="Cerrar" aria-label="Cerrar">${I('x')}</button><h2>Nuevo proyecto</h2>
+  d.innerHTML=`<div class="fd"><button class="ibtn x" data-a="close" title="Cerrar" aria-label="Cerrar">${I('x')}</button><h2>${par?'Nuevo subproyecto en «'+esc(par)+'»':'Nuevo proyecto'}</h2>
 <input id="npName" placeholder="Nombre del proyecto" style="width:100%" autocomplete="off">
 <p class="mu">¿Qué videos van en este proyecto?</p>
 <label class="fr"><input type="radio" name="npw" value="pick" checked><span>Elegir videos manualmente</span></label>
@@ -748,7 +766,7 @@ function newProjDlg(){
   d.showModal();$('#npName').focus();
 }
 async function createProj(){
-  const n=$('#npName').value.trim();if(!n)return toast('Escribe un nombre para el proyecto.');
+  const raw=normProj($('#npName').value);if(!raw)return toast('Escribe un nombre para el proyecto.');const n=npParent?npParent+'/'+raw:raw;
   const w=document.querySelector('input[name=npw]:checked').value,live=[...V.values()].filter(v=>!v.trashed);
   if(!allProjects().includes(n)){projs.push(n);await saveProjs()}
   $('#pdlg').close();
@@ -761,10 +779,10 @@ async function createProj(){
   else{fill();render();toast(`Proyecto «${n}» creado.`)}
 }
 async function delProj(name){
-  const ch=[...V.values()].filter(v=>v.project===name);
-  if(!confirm(`¿Eliminar el proyecto «${name}»? Los ${ch.length} video(s) no se borran: pasarán a «Sin proyecto».`))return;
-  ch.forEach(v=>v.project='');await saveMany(ch);projs=projs.filter(x=>x!==name);await saveProjs();
-  if(sec==='proj'&&proj===name)sec='all';fill();render();
+  const pre=name+'/',ch=[...V.values()].filter(v=>v.project===name||(v.project||'').startsWith(pre));
+  if(!confirm(`¿Eliminar «${name}» y sus subproyectos? Los ${ch.length} elemento(s) no se borran: pasarán a «Sin proyecto».`))return;
+  ch.forEach(v=>v.project='');await saveMany(ch);projs=projs.filter(x=>x!==name&&!x.startsWith(pre));await saveProjs();
+  if(sec==='proj'&&(proj===name||proj.startsWith(pre)))sec='all';fill();render();
 }
 $('#bEdit').onclick=()=>editing?endEdit():startEdit('');
 $('#selbar').addEventListener('click',async e=>{
@@ -783,8 +801,54 @@ function muteUI(){const b=$('#bMute');b.innerHTML=I(pvMuted?'volx':'vol');b.titl
 $('#bMute').onclick=()=>{pvMuted=!pvMuted;try{localStorage.setItem('mt-mute',pvMuted?1:0)}catch{}muteUI();if(pv){pv.el.muted=pvMuted;if(!pvMuted)pv.el.play().catch(()=>{})}};
 muteUI();
 $('#dlp').addEventListener('click',e=>{const b=e.target.closest('[data-dx]');if(b)cancelDl(+b.dataset.dx)});
+/* ---------- Añadir carpetas: proyectos y subproyectos automáticos ---------- */
+const normProj=s=>s.split('/').map(x=>x.trim()).filter(Boolean).join('/');
+function inProj(v,p){const q=v.project||'';return p===''?q==='':q===p||q.startsWith(p+'/')}
+const projFor=(f,path)=>{const d=path.slice(0,-1);return f.pm==='project'?[f.name,...d].join('/'):f.pm==='container'?d.join('/'):''};
+let addLog=[],addMode='project';
+function addDlgLog(){const l=$('#alog');if(l)l.innerHTML=addLog.map(x=>`<div class="fr"><span>${esc(x.name)}</span><span class="mu">${esc(x.txt)}</span></div>`).join('')}
+function addDlg(){
+  const d=$('#adlg'),r=(v,t)=>`<label class="fr"><input type="radio" name="am" value="${v}"${addMode===v?' checked':''}><span>${t}</span></label>`;
+  d.innerHTML=`<div class="fd"><button class="ibtn x" data-a="close" title="Cerrar" aria-label="Cerrar">${I('x')}</button><h2>Añadir carpetas</h2><p class="mu">¿Cómo quieres organizarlas?</p>
+${r('project','Cada carpeta es un proyecto (sus subcarpetas serán subproyectos)')}${r('container','Carpeta contenedora: cada subcarpeta es un proyecto')}${r('none','Solo añadir los archivos, sin crear proyectos')}
+<div id="adrop" class="drop">${I('folder','xl')}<b>Arrastra aquí varias carpetas desde Finder</b><span class="mu">o</span><button class="pri" data-a="pick">Elegir una carpeta…</button></div>
+<div id="alog"></div>
+<p class="mu">Brave solo deja elegir una carpeta por selector: para varias a la vez, arrástralas. Para Google Drive, usa las carpetas de la unidad montada en Finder.</p>
+<div class="row" style="justify-content:flex-end"><button class="pri" data-a="close">Listo</button></div></div>`;
+  addDlgLog();if(!d.open)d.showModal();
+}
+async function addHandles(hs){
+  addMode=document.querySelector('input[name=am]:checked')?.value||addMode;
+  for(const h of hs){
+    if(h.kind!=='directory'){addLog.push({name:h.name,txt:'No es una carpeta'});addDlgLog();continue}
+    let dup=false;for(const f of folders)if(await f.handle.isSameEntry(h))dup=true;
+    if(dup){addLog.push({name:h.name,txt:'Ya estaba añadida'});addDlgLog();continue}
+    const f={name:h.name,handle:h,pm:addMode};f.id=await put('folders',f);folders.push(f);perm.set(f.id,true);
+    const l={name:h.name,txt:'Escaneando…'};addLog.push(l);addDlgLog();
+    try{const r=await scan(f);l.txt=`${r.added} elementos añadidos`}catch(e){l.txt='Error: '+e.message}
+    addDlgLog();
+  }
+  fill();render();banner();
+}
+$('#adlg').addEventListener('click',async e=>{
+  const t=e.target,a=t.dataset.a,d=$('#adlg');if(t===d||a==='close')return d.close();
+  if(a==='pick'){
+    if(!window.showDirectoryPicker)return toast('Activa brave://flags/#file-system-access-api y reinicia Brave.');
+    let h;try{h=await showDirectoryPicker({mode:'read',id:'mt-src'})}catch{return}
+    await addHandles([h]);
+  }
+});
+$('#adlg').addEventListener('dragover',e=>{e.preventDefault();$('#adrop')?.classList.add('over')});
+$('#adlg').addEventListener('dragleave',()=>$('#adrop')?.classList.remove('over'));
+$('#adlg').addEventListener('drop',e=>{
+  e.preventDefault();$('#adrop')?.classList.remove('over');
+  const ps=[...e.dataTransfer.items].filter(i=>i.kind==='file'&&i.getAsFileSystemHandle).map(i=>i.getAsFileSystemHandle());
+  if(!ps.length)return toast('Este navegador no permite arrastrar carpetas. Usa «Elegir una carpeta…».');
+  Promise.all(ps).then(hs=>addHandles(hs.filter(Boolean)));
+});
+addEventListener('dragover',e=>e.preventDefault());addEventListener('drop',e=>e.preventDefault());
 applyMode();
-$('#bAdd').onclick=addFolder;$('#bFolders').onclick=foldersDlg;$('#bUpd').onclick=()=>updateAll();
+$('#bAdd').onclick=addDlg;$('#bFolders').onclick=foldersDlg;$('#bUpd').onclick=()=>updateAll();
 $('#bExp').onclick=exportJSON;$('#bImp').onclick=()=>$('#file').click();
 $('#file').onchange=e=>{if(e.target.files[0])importJSON(e.target.files[0]);e.target.value=''};
 $('#bPerm').onclick=async()=>{for(const f of folders.filter(f=>!perm.get(f.id)))await ensure(f,true);banner();render()};

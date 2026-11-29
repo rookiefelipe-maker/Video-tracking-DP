@@ -82,6 +82,8 @@ header{position:sticky;top:0;z-index:5;background:#0b0c14ee;backdrop-filter:blur
 .dur{z-index:2;position:absolute;right:7px;bottom:7px;display:inline-flex;align-items:center;gap:5px;font-size:11.5px;font-weight:600;background:#0b0c14b3;backdrop-filter:blur(6px);padding:2px 8px;border-radius:8px}
 .dur[hidden]{display:none}.dur .ic{width:13px;height:13px}
 .fav{z-index:2;position:absolute;top:7px;right:7px;width:30px;height:30px;padding:0;justify-content:center;border:0;border-radius:50%;background:#0b0c14a6;backdrop-filter:blur(6px);color:#fff}
+.dl{z-index:2;position:absolute;top:7px;left:7px;width:30px;height:30px;padding:0;justify-content:center;border:0;border-radius:50%;background:#0b0c14a6;backdrop-filter:blur(6px);color:#fff;opacity:0}
+.card:hover .dl,.dl:focus-visible{opacity:1}.dl:hover{background:var(--ac)}
 .fav:hover{background:#0b0c14d9}.fav.on{color:var(--ac2)}.fav.on .ic{fill:currentColor}
 .body{padding-top:9px}
 .r1{display:flex;align-items:center;gap:8px}
@@ -170,7 +172,8 @@ video{width:100%;max-height:70vh;background:#000;border-radius:12px}
   <div class="mw"><button class="ibtn" id="bMore" title="Más opciones" aria-haspopup="true" aria-expanded="false"><svg class="ic "><use href="#i-more"/></svg></button>
    <div class="menu" id="menu" hidden>
     <button id="bFolders"><svg class="ic "><use href="#i-folder"/></svg>Gestionar carpetas</button>
-    <button id="bUpd"><svg class="ic "><use href="#i-refresh"/></svg>Actualizar carpetas</button><hr>
+    <button id="bUpd"><svg class="ic "><use href="#i-refresh"/></svg>Actualizar carpetas</button>
+    <button id="bDl"><svg class="ic"><use href="#i-down"/></svg>Carpeta de descargas…</button><hr>
     <button id="bExp"><svg class="ic "><use href="#i-down"/></svg>Exportar copia</button>
     <button id="bImp"><svg class="ic "><use href="#i-up"/></svg>Importar copia</button></div></div>
   <input id="file" type="file" accept="application/json,.json" hidden>
@@ -185,7 +188,7 @@ video{width:100%;max-height:70vh;background:#000;border-radius:12px}
 <div id="info"><nav id="crumbs" hidden></nav><div id="banner"><span id="bt"></span><button class="pri" id="bPerm"><svg class="ic "><use href="#i-key"/></svg>Renovar permisos</button></div></div>
 <main id="grid"></main><div id="sent" style="height:1px"></div>
 </div></div>
-<dialog id="dlg"></dialog><dialog id="fdlg"></dialog>
+<dialog id="dlg"></dialog><dialog id="fdlg"></dialog><dialog id="ddlg"></dialog>
 <div id="toast" role="status"></div>
 <script>
 'use strict';
@@ -200,8 +203,8 @@ let tT;const toast=m=>{const t=$('#toast');t.textContent=m;t.style.display='bloc
 
 /* ---------- IndexedDB ---------- */
 let db;
-const openDB=()=>new Promise((res,rej)=>{const r=indexedDB.open('media-tracker',1);
-  r.onupgradeneeded=()=>{const d=r.result;d.createObjectStore('folders',{keyPath:'id',autoIncrement:true});d.createObjectStore('videos',{keyPath:'id',autoIncrement:true});d.createObjectStore('thumbs')};
+const openDB=()=>new Promise((res,rej)=>{const r=indexedDB.open('media-tracker',2);
+  r.onupgradeneeded=()=>{const d=r.result,mk=(n,o)=>{if(!d.objectStoreNames.contains(n))d.createObjectStore(n,o)};mk('folders',{keyPath:'id',autoIncrement:true});mk('videos',{keyPath:'id',autoIncrement:true});mk('thumbs');mk('settings')};
   r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error)});
 const tx=(s,m='readonly')=>db.transaction(s,m).objectStore(s);
 const rq=r=>new Promise((res,rej)=>{r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error)});
@@ -223,6 +226,7 @@ async function ensure(f,ask){try{let p=await f.handle.queryPermission({mode:'rea
 
 async function load(){
   db=await openDB();folders=await getAll('folders');
+  try{dl=(await getK('settings','dl'))||dl}catch{}
   (await getAll('videos')).forEach(v=>V.set(v.id,v));
   for(const f of folders)await ensure(f,false);
   fill();render();banner();
@@ -304,7 +308,7 @@ function card(v){
   if(v.folder)return fcard(v);
   const c=document.createElement('article');c.className='card'+(v.used?' used':'')+(v.missing?' miss':'');c.dataset.id=v.id;setAr(c,v);
   const t=v.tags.slice(0,3).map(x=>`<i>${esc(x)}</i>`).join('')+(v.tags.length>3?`<i>+${v.tags.length-3}</i>`:'');
-  c.innerHTML=`<div class="th"><img alt=""><span class="ph">${v.missing?'No encontrado':''}</span><button class="fav${v.fav?' on':''}" title="Favorito" aria-label="Favorito">${I('heart')}</button><span class="dur"${v.duration?'':' hidden'}>${I('cam')}<b>${fmt(v.duration)}</b></span></div><div class="body"><div class="r1"><span class="nm" title="${esc(v.name)}">${esc(v.name)}</span><button class="ck" title="${v.used?`Usado ${v.uses.length} vez/veces`:'Sin usar'} · clic para cambiar">${I(v.used?'ccheck':'circle')}</button></div><div class="meta">${esc(fname(v))}${v.project?' · '+esc(v.project):''}${v.uses.length?' · '+v.uses.length+' uso(s)':''}</div><div class="r2"><div class="tg">${t}</div><button class="mb" title="Acciones" aria-label="Acciones">${I('more')}</button></div></div>`;
+  c.innerHTML=`<div class="th"><img alt=""><span class="ph">${v.missing?'No encontrado':''}</span>${v.missing?'':`<button class="dl" title="Descargar a tu carpeta" aria-label="Descargar">${I('down')}</button>`}<button class="fav${v.fav?' on':''}" title="Favorito" aria-label="Favorito">${I('heart')}</button><span class="dur"${v.duration?'':' hidden'}>${I('cam')}<b>${fmt(v.duration)}</b></span></div><div class="body"><div class="r1"><span class="nm" title="${esc(v.name)}">${esc(v.name)}</span><button class="ck" title="${v.used?`Usado ${v.uses.length} vez/veces`:'Sin usar'} · clic para cambiar">${I(v.used?'ccheck':'circle')}</button></div><div class="meta">${esc(fname(v))}${v.project?' · '+esc(v.project):''}${v.uses.length?' · '+v.uses.length+' uso(s)':''}</div><div class="r2"><div class="tg">${t}</div><button class="mb" title="Acciones" aria-label="Acciones">${I('more')}</button></div></div>`;
   io.observe(c);return c;
 }
 function refreshCard(v){const o=$('#grid').querySelector(`[data-id="${v.id}"]`);if(o){io.unobserve(o);const n=card(v);n.dataset.i=o.dataset.i;o.replaceWith(n)}}
@@ -421,7 +425,7 @@ function openVideo(v){
 function panel(){
   const v=cur,today=new Date().toLocaleDateString('sv');
   $('#panel').innerHTML=`<button class="ibtn x" data-a="close" title="Cerrar" aria-label="Cerrar"><svg class="ic "><use href="#i-x"/></svg></button><h2>${esc(v.name)}</h2><p class="mu">${esc(fname(v))} / ${esc(v.path)}${v.missing?' · no encontrado':''}</p>
-<div class="row"><button data-a="used" class="${v.used?'pri':''}"><svg class="ic "><use href="#i-check"/></svg>${v.used?'Usado':'Marcar como usado'}</button><button data-a="fav" class="${v.fav?'pri':''}"><svg class="ic "><use href="#i-heart"/></svg>${v.fav?'Favorito':'Añadir a favoritos'}</button><span class="mu">${v.uses.length} uso(s)</span></div>
+<div class="row"><button data-a="used" class="${v.used?'pri':''}"><svg class="ic "><use href="#i-check"/></svg>${v.used?'Usado':'Marcar como usado'}</button><button data-a="fav" class="${v.fav?'pri':''}"><svg class="ic "><use href="#i-heart"/></svg>${v.fav?'Favorito':'Añadir a favoritos'}</button><button data-a="dl">${I('down')}Descargar</button><span class="mu">${v.uses.length} uso(s)</span></div>
 <h3>Proyecto</h3><input id="pj" list="pjl" value="${esc(v.project)}" placeholder="Ej. Doggy Potter"><datalist id="pjl">${allProjects().map(p=>`<option value="${esc(p)}">`).join('')}</datalist>
 <h3>Descripción</h3><textarea id="ds" placeholder="Notas sobre este video (opcional)">${esc(v.desc)}</textarea>
 <h3>Etiquetas</h3><div class="tg big">${v.tags.map(t=>`<i>${esc(t)}<b data-t="${esc(t)}">×</b></i>`).join('')}<input id="tagIn" list="tagl" placeholder="Añadir etiqueta…"></div><datalist id="tagl">${allTags().map(t=>`<option value="${esc(t)}">`).join('')}</datalist>
@@ -436,6 +440,7 @@ $('#dlg').addEventListener('click',async e=>{
   if(a==='close')$('#dlg').close();
   else if(a==='used'){v.used=!v.used;await save(v);panel()}
   else if(a==='fav'){v.fav=!v.fav;await save(v);panel()}
+  else if(a==='dl')download(v);
   else if(a==='use'){
     const title=$('#uT').value.trim(),date=$('#uD').value;
     if(!title||!date)return toast('Indica la fecha y el nombre de la publicación.');
@@ -500,6 +505,7 @@ $('#grid').addEventListener('click',async e=>{
   if(e.target.closest('.fav')){v.fav=!v.fav;await save(v)}
   else if(e.target.closest('.ck')){v.used=!v.used;await save(v)}
   else if(e.target.closest('.mb')){e.stopPropagation();cmenu(v,e.target.closest('.mb'))}
+  else if(e.target.closest('.dl'))download(v);
   else openVideo(v);
 });
 let dt;$('#q').addEventListener('input',()=>{clearTimeout(dt);dt=setTimeout(render,150)});
@@ -516,7 +522,7 @@ addEventListener('keydown',e=>{if(e.key==='Escape')closeMenu()});
 const cm=document.createElement('div');cm.className='menu fl';cm.hidden=true;document.body.append(cm);
 function cmenu(v,b){
   const r=b.getBoundingClientRect(),it=v.trashed?[['restore','restore','Restaurar'],['del','trash','Eliminar definitivamente']]
-   :[['open','play','Abrir'],['used','ccheck',v.used?'Marcar como sin usar':'Marcar como usado'],['fav','heart',v.fav?'Quitar de favoritos':'Añadir a favoritos'],['proj','layers','Asignar proyecto…'],['trash','trash','Mover a la papelera']];
+   :[['open','play','Abrir'],['dl','down','Descargar'],['used','ccheck',v.used?'Marcar como sin usar':'Marcar como usado'],['fav','heart',v.fav?'Quitar de favoritos':'Añadir a favoritos'],['proj','layers','Asignar proyecto…'],['trash','trash','Mover a la papelera']];
   cm.innerHTML=it.map(([a,i,t])=>`<button data-a="${a}">${I(i)}${t}</button>`).join('');cm.dataset.id=v.id;cm.hidden=false;
   cm.style.top=Math.max(8,Math.min(r.bottom+4,innerHeight-cm.offsetHeight-8))+'px';
   cm.style.left=Math.max(8,Math.min(r.right-cm.offsetWidth,innerWidth-cm.offsetWidth-8))+'px';
@@ -525,6 +531,7 @@ const dropCard=v=>{$('#grid').querySelector(`[data-id="${v.id}"]`)?.remove();lis
 cm.addEventListener('click',async e=>{
   const a=e.target.dataset.a,v=V.get(+cm.dataset.id);if(!a||!v)return;cm.hidden=true;
   if(a==='open')openVideo(v);
+  else if(a==='dl')download(v);
   else if(a==='used'){v.used=!v.used;await save(v)}
   else if(a==='fav'){v.fav=!v.fav;await save(v)}
   else if(a==='proj'){const p=prompt('Proyecto de este video (vacío para quitarlo):',v.project||'');if(p===null)return;v.project=p.trim();await save(v);if(sec==='proj'&&v.project!==proj)dropCard(v)}
@@ -560,6 +567,55 @@ $('#dlg').addEventListener('change',async e=>{
   if(e.target.id==='pj')cur.project=e.target.value.trim();else if(e.target.id==='ds')cur.desc=e.target.value.trim();else return;
   await save(cur);fill();
 });
+/* ---------- Descargas (copia desde la ubicación original a una carpeta elegida) ---------- */
+let dl={handle:null,ask:false},dlChain=Promise.resolve();
+const saveDl=()=>put('settings',dl,'dl');
+async function destOK(h,ask){try{let p=await h.queryPermission({mode:'readwrite'});if(p!=='granted'&&ask)p=await h.requestPermission({mode:'readwrite'});return p==='granted'}catch{return false}}
+async function pickDest(){
+  if(!window.showDirectoryPicker){toast('Activa brave://flags/#file-system-access-api y reinicia Brave.');return null}
+  try{const h=await showDirectoryPicker({mode:'readwrite',id:'mt-dl',startIn:'downloads'});dl.handle=h;await saveDl();return h}
+  catch(e){if(e.name!=='AbortError')toast('Brave no permitió esa carpeta. Elige o crea una subcarpeta (por ejemplo, Descargas/Media Tracker).');return null}
+}
+async function uniqueName(dir,name){
+  const i=name.lastIndexOf('.'),b=i>0?name.slice(0,i):name,e=i>0?name.slice(i):'';let n=name,k=0;
+  for(;;){try{await dir.getFileHandle(n);n=`${b} (${++k})${e}`}catch{return n}}
+}
+async function download(v){
+  if(v.missing)return toast('Este video no está disponible en su carpeta.');
+  let t;
+  try{
+    if(dl.ask&&window.showSaveFilePicker)t={fh:await showSaveFilePicker({suggestedName:v.name,id:'mt-dl',...(dl.handle?{startIn:dl.handle}:{})})};
+    else{
+      if(!dl.handle&&!await pickDest())return;
+      if(!await destOK(dl.handle,true))return toast('Falta permiso de escritura en la carpeta de descargas. Pulsa descargar de nuevo.');
+      t={dir:dl.handle};
+    }
+  }catch(e){if(e.name!=='AbortError')toast('No se pudo abrir el selector: '+e.message);return}
+  dlChain=dlChain.then(()=>copyFile(v,t)).catch(()=>{});
+}
+async function copyFile(v,t){
+  try{
+    const file=await fileOf(v),fh=t.fh||await t.dir.getFileHandle(await uniqueName(t.dir,v.name),{create:true}),w=await fh.createWritable();
+    let n=0,last=0;
+    const ts=new TransformStream({transform(ch,c){c.enqueue(ch);n+=ch.byteLength;const now=Date.now();if(now-last>300){last=now;toast(`Descargando ${v.name}… ${Math.round(n/(file.size||1)*100)}%`)}}});
+    await file.stream().pipeThrough(ts).pipeTo(w);
+    toast(`Guardado: ${fh.name}${t.dir?' en '+t.dir.name:''}`);
+  }catch(e){toast('No se pudo descargar: '+(e.message||e.name))}
+}
+async function dlDlg(){
+  const d=$('#ddlg'),ok=dl.handle?await destOK(dl.handle,false):false;
+  d.innerHTML=`<div class="fd"><button class="ibtn x" data-a="close" title="Cerrar" aria-label="Cerrar">${I('x')}</button><h2>Descargas</h2><p class="mu">Carpeta por defecto</p>
+<div class="fr"><span>${dl.handle?esc(dl.handle.name):'Sin definir'}</span>${dl.handle?`<span class="mu">${ok?'Con permiso':'Pedirá permiso al descargar'}</span>`:''}<button class="pri" data-a="pick">Elegir carpeta</button>${dl.handle?'<button data-a="clear">Quitar</button>':''}</div>
+<label class="fr"><input type="checkbox" id="askEv"${dl.ask?' checked':''}><span>Preguntar dónde guardar cada vez</span></label>
+<p class="mu">El video se copia desde su ubicación original; el original no se mueve ni se borra. Si ya existe un archivo con el mismo nombre, se añade (1), (2)… para no sobrescribirlo.</p></div>`;
+  if(!d.open)d.showModal();
+}
+$('#bDl').onclick=dlDlg;
+$('#ddlg').addEventListener('click',async e=>{
+  const t=e.target,d=$('#ddlg'),a=t.dataset.a;if(t===d||a==='close')return d.close();
+  if(a==='pick'){await pickDest();dlDlg()}else if(a==='clear'){dl.handle=null;await saveDl();dlDlg()}
+});
+$('#ddlg').addEventListener('change',async e=>{if(e.target.id==='askEv'){dl.ask=e.target.checked;await saveDl()}});
 applyMode();
 $('#bAdd').onclick=addFolder;$('#bFolders').onclick=foldersDlg;$('#bUpd').onclick=()=>updateAll();
 $('#bExp').onclick=exportJSON;$('#bImp').onclick=()=>$('#file').click();
